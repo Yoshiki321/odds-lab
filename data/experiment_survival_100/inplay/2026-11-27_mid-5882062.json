@@ -1,0 +1,26 @@
+{
+  "eventId": "mid-5882062",
+  "dateAsiaShanghai": "2026-11-27",
+  "observedAt": "2026-11-27T02:30:29+08:00",
+  "planAt": "2026-11-27T02:30:00+08:00",
+  "planAtMs": 1795717800000,
+  "actualAtMs": 1795717829501,
+  "minutesToKickoff": 30,
+  "morning": {
+    "league": "英格兰超级联赛杯U21",
+    "tier": 1,
+    "kickoff": "2026-11-27T03:00:00+08:00"
+  },
+  "latestOdds": {
+    "markets": {
+      "had": null,
+      "hhad": null,
+      "ou": null
+    },
+    "source": "getMatchBaseInfoByOddsPB",
+    "observedAt": "2026-11-27T02:30:29+08:00"
+  },
+  "autoBet": false,
+  "decision": "待人工判断（自动流程不下单）",
+  "dataQuality": "接口赔率"
+}

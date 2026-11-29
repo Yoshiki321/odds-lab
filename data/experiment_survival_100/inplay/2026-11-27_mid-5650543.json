@@ -1,0 +1,26 @@
+{
+  "eventId": "mid-5650543",
+  "dateAsiaShanghai": "2026-11-27",
+  "observedAt": "2026-11-27T03:31:37+08:00",
+  "planAt": "2026-11-27T03:30:00+08:00",
+  "planAtMs": 1795721400000,
+  "actualAtMs": 1795721497100,
+  "minutesToKickoff": 28,
+  "morning": {
+    "league": "欧洲联赛",
+    "tier": 1,
+    "kickoff": "2026-11-27T04:00:00+08:00"
+  },
+  "latestOdds": {
+    "markets": {
+      "had": null,
+      "hhad": null,
+      "ou": null
+    },
+    "source": "getMatchBaseInfoByOddsPB",
+    "observedAt": "2026-11-27T03:31:37+08:00"
+  },
+  "autoBet": false,
+  "decision": "待人工判断（自动流程不下单）",
+  "dataQuality": "接口赔率"
+}
