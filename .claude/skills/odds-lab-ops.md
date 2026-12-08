@@ -14,6 +14,7 @@ description: Odds-Lab（Yoshiki321/odds-lab）本地 Agent 全流程操作手册
 | 职责域 | 核心文件 | 用途说明 |
 |---|---|---|
 | **架构与 SOP** | `docs/ARCHITECTURE_AND_OPS.md` | 建模范式、去水/EV 公式、每日循环时间表、执行层/分析层分工 |
+| **玩法与接口总览** | `docs/MARKETS_AND_API_REFERENCE.md` | 竞彩/欧亚/开云玩法映射、全部接口路径、解包/结算码、网址与风控限制 |
 | **免费数据源手册** | `.claude/skills/free-data-sources.md`、`tools/fetch_football_data.py`、`tools/fetch_espn_intel.py` | 经实测免费免 Key 源（Football-Data 11 联赛尖盘/xG、ESPN 足球首发/NBA 伤停）及训练联动 |
 | **v2 常驻服务** | `app/src/server/app.ts`、`api.ts`、`ops.ts` | `127.0.0.1:9000` HTTP/WS 看板与研判接口（Windows 任务计划 `JC9000` 托管） |
 | **数据库结构** | `app/src/server/db/schema.sql` | 含 `matches`/`scores`/`results`/`match_crosswalk`/`model_predictions` 等表 |

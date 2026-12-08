@@ -136,4 +136,4 @@ node scraper.js live             # 实时比分
 3. **自动流程只观察不下单**：所有定时刷新、扫盘、守护进程默认只读采集与记录；真实下单脚本（`tools/ky_bet_live.cjs` / `tools/ky_api_bet.cjs`）默认锁定，必须显式传入 `ALLOW_LIVE_BET=YES_I_CONFIRM` 且通过 Fail-Closed 账本风控校验。
 4. **先验证后上线**：任何预测模型必须通过严格样本外（OOS）与市场基线对比验证，未通过验证的模型（如当前篮球模型）信号门保持硬关闭。
 
-> 完整建模范式、每日循环采集计划与执行层/分析层 SOP 详见 [`docs/ARCHITECTURE_AND_OPS.md`](docs/ARCHITECTURE_AND_OPS.md)。
+> 完整建模范式与日常 SOP 详见 [`docs/ARCHITECTURE_AND_OPS.md`](docs/ARCHITECTURE_AND_OPS.md)；全部玩法口径、接口清单、常用网址与运行边界详见 [`docs/MARKETS_AND_API_REFERENCE.md`](docs/MARKETS_AND_API_REFERENCE.md)。
