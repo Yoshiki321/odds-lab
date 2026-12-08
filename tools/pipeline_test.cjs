@@ -1,20 +1,34 @@
 /**
- * tools/pipeline_test.cjs — Odds-Lab 核心定价、跨源对齐、信号门禁与 CLV 审计全链路测试
+ * tools/pipeline_test.cjs — Odds-Lab 核心定价、跨源对齐、信号门禁、结算口径与 CLV 审计全链路测试
  */
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   devigProportional,
   devigPower,
   calcThreeStateEV,
   calcHandicapOrTotalEV,
   calcBinaryEV,
+  devigShin,
+  devigConservative,
   fractionalKelly,
+  shrunkKelly,
+  scaleConcurrentStakes,
   calcCLV,
+  dcScoreMatrix,
+  dc1x2FromMatrix,
+  dcTotalProbs,
+  fitDixonColesJoint,
 } = require("./pricing.cjs");
 const { alignMatch, teamMatch, buildCanonicalId } = require("./match_crosswalk.cjs");
 const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
-const { computeClvPairs, renderAuditMarkdown } = require("./weekly_audit.cjs");
+const { parseKaiyunLine, computeClvPairs, renderAuditMarkdown } = require("./weekly_audit.cjs");
+const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
+const { coverProb } = require("./ky_ev_scan.cjs");
+const { isAuthError } = require("./ky_snapshot_collector.cjs");
+const auth = require("./ky_api_auth.cjs");
 
 let passed = 0;
 function test(name, fn) {
@@ -129,7 +143,7 @@ test("五门禁：+30s滑点保守价、封盘拦截、最小EV门槛与时间�
   assert.equal(susp.isSignal, false);
 });
 
-// 8. Weekly audit CLV pairing
+// 8. Weekly audit CLV pairing (1X2)
 test("周度CLV审计配对与报告渲染", () => {
   const mockState = {
     mainOk: { "1001": { endBJ: "2026-11-21 19:28:00", odds: { h: 2.15, d: 3.40, a: 3.50 } } },
@@ -140,6 +154,229 @@ test("周度CLV审计配对与报告渲染", () => {
   assert.ok(pairs[0].clvH > 0, "expected positive CLV when T-30 odds 2.15 > closing 1.95");
   const md = renderAuditMarkdown(pairs, "2026-11-21");
   assert.ok(md.includes("配对样本数") && md.includes("还差 299 场"));
+});
+
+// 9. Kaiyun slash-format quarter line parsing
+test("开云斜杠四分之一盘解析", () => {
+  assert.equal(parseKaiyunLine("-0/0.5"), -0.25);
+  assert.equal(parseKaiyunLine("-0.5/1"), -0.75);
+  assert.equal(parseKaiyunLine("0.5/1"), 0.75);
+  assert.equal(parseKaiyunLine("-1/1.5"), -1.25);
+  assert.equal(parseKaiyunLine("2/2.5"), 2.25);
+  assert.equal(parseKaiyunLine("2.5/3"), 2.75);
+  assert.equal(parseKaiyunLine("0"), 0);
+  assert.equal(parseKaiyunLine("-1.5"), -1.5);
+  assert.equal(parseKaiyunLine(""), null);
+});
+
+// 10. Weekly audit AH & OU same-line CLV + line-movement tracking
+test("周度CLV审计：亚盘(AH)与大小球(OU)同线CLV及移盘区分", () => {
+  const mockState = {
+    mainOk: {
+      "2001": {
+        endBJ: "2026-12-08 19:28:00",
+        odds: {
+          h: 2.10, d: 3.30, a: 3.40,
+          ah: { line: "-0.5/1", h: 2.04, a: 1.86 },
+          ou: { line: "2.5/3", over: 1.98, under: 1.92 },
+        },
+      },
+      "2002": {
+        endBJ: "2026-12-08 19:28:00",
+        odds: {
+          h: 2.10, d: 3.30, a: 3.40,
+          ah: { line: "-0/0.5", h: 1.95, a: 1.95 },
+          ou: { line: "2/2.5", over: 1.90, under: 2.00 },
+        },
+      },
+    },
+    closingOk: {
+      "2001": {
+        endBJ: "2026-12-08 19:58:00",
+        odds: {
+          h: 2.05, d: 3.30, a: 3.50,
+          ah: { line: "-0.5/1", h: 1.88, a: 2.02 },
+          ou: { line: "2.5/3", over: 1.85, under: 2.05 },
+        },
+      },
+      "2002": {
+        endBJ: "2026-12-08 19:58:00",
+        odds: {
+          h: 2.05, d: 3.30, a: 3.50,
+          ah: { line: "-0.5", h: 2.00, a: 1.90 }, // line moved
+          ou: { line: "2.5", over: 2.02, under: 1.88 }, // line moved
+        },
+      },
+    },
+  };
+  const pairs = computeClvPairs(mockState);
+  assert.equal(pairs.length, 2);
+  const p1 = pairs.find((p) => p.mid === "2001");
+  const p2 = pairs.find((p) => p.mid === "2002");
+  assert.equal(p1.ah.lineMoved, false);
+  assert.ok(p1.ah.clvA > 0, "AH home odds 2.04 vs closing 1.88 should be +CLV");
+  assert.ok(p1.ou.clvA > 0, "OU over odds 1.98 vs closing 1.85 should be +CLV");
+  assert.equal(p2.ah.lineMoved, true);
+  assert.equal(p2.ou.lineMoved, true);
+  const md = renderAuditMarkdown(pairs, "2026-12-08");
+  assert.ok(md.includes("亚盘（AH）同线样本：**1/2** 场（移盘 1 场）"));
+  assert.ok(md.includes("大小球（OU）同线样本：**1/2** 场（移盘 1 场）"));
+});
+
+// 11. Settlement PnL calculation (including push=2, cancel=7/8, lose-half=6, official backAmount)
+test("账本结算盈亏口径（含走水/退本/输半与官方派彩优先）", () => {
+  assert.equal(calcSettledPnl(10, 2.05, 4, null), 10.5);
+  assert.equal(calcSettledPnl(10, 2.05, 3, null), -10);
+  assert.equal(calcSettledPnl(10, 2.05, 5, null), 5.25);
+  assert.equal(calcSettledPnl(10, 2.05, 6, null), -5);
+  assert.equal(calcSettledPnl(10, 2.05, 2, null), 0); // 走水退本
+  assert.equal(calcSettledPnl(10, 2.05, 7, null), 0); // 取消退本
+  assert.equal(calcSettledPnl(10, 2.05, 4, 20.4), 10.4); // 官方派彩优先
+});
+
+// 12. Security redline hygiene: no hardcoded numeric userId, no hardcoded ALLOW_LIVE_BET bypass
+test("安全红线：禁止硬编码平台 userId 与绕过 ALLOW_LIVE_BET 锁", () => {
+  const toolsDir = __dirname;
+  for (const f of fs.readdirSync(toolsDir)) {
+    if (!f.endsWith(".cjs") && !f.endsWith(".js")) continue;
+    const src = fs.readFileSync(path.join(toolsDir, f), "utf8");
+    assert.doesNotMatch(src, /userId\s*:\s*["']\d{10,}["']|uid\s*=\s*["']\d{10,}["']/, `发现硬编码 userId: ${f}`);
+  }
+  const autoBetSrc = fs.readFileSync(path.join(toolsDir, "ky_auto_bet.cjs"), "utf8");
+  assert.doesNotMatch(autoBetSrc, /ALLOW_LIVE_BET\s*:\s*["']YES_I_CONFIRM["']/, "ky_auto_bet.cjs 不得硬编码注入 ALLOW_LIVE_BET");
+});
+
+
+// 13. ky_ev_scan coverProb quarter-line 50/50 split verification
+test("扫盘EV四分之一盘(-0.75)精确50/50拆盘回归", () => {
+  const q = coverProb(1.6, 1.1, -0.75);
+  const lo = coverProb(1.6, 1.1, -1.0);
+  const hi = coverProb(1.6, 1.1, -0.5);
+  assert.ok(Math.abs(q.pWin - 0.5 * (lo.pWin + hi.pWin)) < 1e-9, "pWin 必须等于 -1 与 -0.5 的精确均值");
+  assert.ok(Math.abs(q.pPush - 0.5 * (lo.pPush + hi.pPush)) < 1e-9, "pPush 必须等于 -1 与 -0.5 的精确均值");
+  assert.ok(q.pPush > 0, "-0.75 盘赢半/走水部分 pPush 必须 > 0");
+});
+
+// 14. Collector authError vs transient networkError separation
+test("采集器区分真实鉴权失效(0401013)与短暂网络抖动", () => {
+  assert.equal(isAuthError("0401013", "账户信息已过期,请重新登录"), true);
+  assert.equal(isAuthError(null, "无凭据，先 node tools/ky_api_auth.cjs save"), true);
+  assert.equal(isAuthError(null, "赛程接口连续失败: fetch failed"), false);
+  assert.equal(isAuthError("ETIMEDOUT", "The operation was aborted due to timeout"), false);
+});
+
+// 15. Capture scripts must not hardcode api.71vfi7l.com domain
+test("凭据抓取脚本禁止硬编码特定 API 域名", () => {
+  for (const f of ["ky_capture_current.cjs", "ky_manual_capture.cjs", "ky_probe_session.cjs", "ky_capture_full.cjs", "ky_capture_noreload.cjs"]) {
+    const s = fs.readFileSync(path.join(__dirname, f), "utf8");
+    assert.doesNotMatch(s, /https?:\/\/api\.71vfi7l\.com/i, `${f} 不得硬编码 api.71vfi7l.com`);
+  }
+});
+
+
+// 16. ky_api_auth getUserId precedence & atomicWrite round-trip
+test("凭据模块 getUserId 优先级与 atomicWrite 原子写盘", () => {
+  const origEnv = process.env.KY_USER_ID;
+  try {
+    delete process.env.KY_USER_ID;
+    assert.equal(auth.getUserId({ userId: "111222333" }), "111222333");
+    assert.equal(
+      auth.getUserId({ templates: { getOrderListPB: { post: JSON.stringify({ userId: "444555666" }) } } }),
+      "444555666",
+    );
+    process.env.KY_USER_ID = "777888999";
+    assert.equal(auth.getUserId({ userId: "111222333" }), "777888999");
+    delete process.env.KY_USER_ID;
+    assert.throws(() => auth.getUserId({ templates: {} }), /缺少平台 userId/);
+  } finally {
+    if (origEnv === undefined) delete process.env.KY_USER_ID;
+    else process.env.KY_USER_ID = origEnv;
+  }
+  const tmpFile = path.join(__dirname, "..", "data", "experiment_survival_100", "runtime", `_atomic_test_${process.pid}.json`);
+  try {
+    auth.atomicWrite(tmpFile, JSON.stringify({ ok: true }));
+    assert.deepEqual(JSON.parse(fs.readFileSync(tmpFile, "utf8")), { ok: true });
+  } finally {
+    try { fs.unlinkSync(tmpFile); } catch {}
+  }
+});
+
+
+// 17. Shin devig & conservative min(Power, Shin)
+test("Shin去水与保守去水（Power/Shin取小）", () => {
+  const sh = devigShin([1.35, 5.0, 9.0]);
+  const cons = devigConservative([1.35, 5.0, 9.0]);
+  assert.ok(sh && cons);
+  assert.ok(Math.abs(sh.probs.reduce((a, b) => a + b, 0) - 1) < 1e-6);
+  assert.ok(sh.z > 0 && sh.z < 0.2);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(cons.probs[i] <= cons.powerProbs[i] + 1e-12);
+    assert.ok(cons.probs[i] <= cons.shinProbs[i] + 1e-12);
+  }
+});
+
+// 18. Joint 1X2 + OU Dixon-Coles solver
+test("联合1X2+大小球Dixon-Coles快速拟合精确还原总进球与胜平负", () => {
+  // 用真实 Dixon-Coles 分布生成目标 1X2 与 OU，验证拟合器精确反演 (λh, λa)
+  const trueMat = dcScoreMatrix(1.85, 1.35, -0.10, 12);
+  const true1x2 = dc1x2FromMatrix(trueMat);
+  const trueOu = dcTotalProbs(trueMat, 3.0);
+  const pOverTrue = trueOu.pWin / (trueOu.pWin + trueOu.pLose);
+  const fit = fitDixonColesJoint([true1x2.h, true1x2.d, true1x2.a], { line: 3.0, pOver: pOverTrue }, -0.10);
+  assert.ok(fit && fit.usedOu);
+  assert.ok(fit.err < 0.005, `精确反演误差过大: ${fit.err}`);
+  assert.ok(Math.abs(fit.lh - 1.85) < 0.02 && Math.abs(fit.la - 1.35) < 0.02, `反演 λ 偏差: (${fit.lh}, ${fit.la})`);
+  // 同一 1X2 下，高大小球盘应显著拉高总进球强度 λh + λa
+  const lowOu = fitDixonColesJoint([0.46, 0.28, 0.26], { line: 2.0, pOver: 0.48 }, -0.10);
+  const highOu = fitDixonColesJoint([0.46, 0.28, 0.26], { line: 3.5, pOver: 0.52 }, -0.10);
+  assert.ok(highOu.lh + highOu.la > lowOu.lh + lowOu.la + 0.8, "高大小球盘应显著拉高总进球强度 λh+λa");
+});
+
+// 19. Weekly audit cross-line CLV for moved AH/OU lines
+test("周度CLV审计：移盘场次跨线折算CLV覆盖100%样本", () => {
+  const mockState = {
+    mainOk: {
+      "3001": {
+        endBJ: "2026-12-08 19:28:00",
+        odds: {
+          h: 2.10, d: 3.30, a: 3.40,
+          ah: { line: "-0/0.5", h: 1.98, a: 1.88 },
+          ou: { line: "2.5", over: 2.05, under: 1.80 },
+        },
+      },
+    },
+    closingOk: {
+      "3001": {
+        endBJ: "2026-12-08 19:58:00",
+        odds: {
+          h: 1.85, d: 3.50, a: 4.20,
+          ah: { line: "-0.5/1", h: 2.02, a: 1.84 }, // 主队盘口走深，T-30 买主队 -0/0.5 应大幅 +CLV
+          ou: { line: "2.5/3", over: 1.92, under: 1.94 }, // 大小球走高，T-30 买大 2.5 应 +CLV
+        },
+      },
+    },
+  };
+  const pairs = computeClvPairs(mockState);
+  assert.equal(pairs.length, 1);
+  assert.equal(pairs[0].ah.lineMoved, true);
+  assert.equal(pairs[0].ah.crossLine, true);
+  assert.ok(pairs[0].ah.clvA > 0, `期望主队跨线 CLV > 0，实际 ${pairs[0].ah.clvA}`);
+  assert.equal(pairs[0].ou.crossLine, true);
+  assert.ok(pairs[0].ou.clvA > 0, `期望大球跨线 CLV > 0，实际 ${pairs[0].ou.clvA}`);
+  const md = renderAuditMarkdown(pairs, "2026-12-08");
+  assert.ok(md.includes("含移盘跨线折算（1 场）"));
+});
+
+// 20. Uncertainty-shrunk Kelly & concurrent portfolio scaling
+test("不确定性收缩凯利与并发组合敞口等比缩放", () => {
+  const raw = fractionalKelly(0.08, 2.0, 0.25, 0.025, 0.10);
+  const shrunk = shrunkKelly(0.08, 2.0, 0.02, 1.0, 0.25, 0.025, 0.10);
+  assert.ok(shrunk > 0 && shrunk < raw, "加入标准误后凯利仓位必须严格收缩");
+  const blocked = shrunkKelly(0.05, 2.0, 0.02, 1.5, 0.25, 0.025, 0.10);
+  assert.equal(blocked, 0, "扣除不确定性后低于安全垫应降为0");
+  const scaled = scaleConcurrentStakes([0.08, 0.08, 0.08], 0.12);
+  assert.ok(Math.abs(scaled.reduce((a, b) => a + b, 0) - 0.12) < 1e-6);
+  assert.ok(Math.abs(scaled[0] - 0.04) < 1e-6);
 });
 
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

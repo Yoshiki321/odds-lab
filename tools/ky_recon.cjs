@@ -18,22 +18,25 @@ const unwrap = (t) => { const j = JSON.parse(t); return typeof j.data === "strin
 
 async function balance() {
   const c = auth.load();
-  const base = c.templates.getOriginalDataPB;
+  const base = c && c.templates && (c.templates.getOriginalDataPB || c.templates.getMatchBaseInfoByOddsPB);
+  if (!base || !base.url) throw new Error("凭据缺少可用接口模板");
   const origin = new URL(base.url).origin;
-  const r = await fetch(origin + "/yewu12/user/amount?t=" + Date.now(), { headers: base.headers });
+  const r = await fetch(origin + "/yewu12/user/amount?t=" + Date.now(), { headers: base.headers, signal: AbortSignal.timeout(15000) });
   return (await r.json()).data.amount;
 }
 async function unsettledCount() {
   const c = auth.load();
   const ct = c.templates.countUnsettleTickets;
-  const j = JSON.parse(await (await fetch(ct.url + "&t=" + Date.now(), { headers: ct.headers })).text());
+  if (!ct) return null;
+  const j = JSON.parse(await (await fetch(ct.url + "&t=" + Date.now(), { headers: ct.headers, signal: AbortSignal.timeout(15000) })).text());
   return j.code === "0000000" ? j.data : null;
 }
 async function orders() {
   const c = auth.load();
-  const base = c.templates.getOriginalDataPB;
+  const base = c && c.templates && (c.templates.getOriginalDataPB || c.templates.getMatchBaseInfoByOddsPB);
+  if (!base || !base.url) throw new Error("凭据缺少可用接口模板");
   const origin = new URL(base.url).origin;
-  const uid = "534989530547739322";
+  const uid = auth.getUserId(c);
   const url = origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now();
   const map = new Map();
   for (const orderStatus of [1, 2, 3]) {
@@ -42,7 +45,7 @@ async function orders() {
         const body = { orderTypeFilter: 0, orderBy: 0, timeType, orderStatus, selected: 0, enablePreSettle: 1, userId: uid, page, size: 50 };
         let o;
         try {
-          o = unwrap(await (await fetch(url, { method: "POST", headers: { ...base.headers, "content-type": "application/json" }, body: JSON.stringify(body) })).text());
+          o = unwrap(await (await fetch(url, { method: "POST", headers: { ...base.headers, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).text());
         } catch { continue; }
         const recs = o.records || [];
         if (!recs.length) break;
@@ -103,12 +106,11 @@ function classify(rows) {
 
   // 账本迁移：以 betNo 为主键，写入余额快照
   const migrated = rows.map((r) => ({ ...r, balanceSnapshot: bal, capturedAt: new Date().toISOString() }));
-  fs.writeFileSync(path.join(EXP, "ledger_by_orderno.json"), JSON.stringify({ migratedAt: new Date().toISOString(), balance: bal, records: migrated }, null, 2), "utf8");
+  auth.atomicWrite(path.join(EXP, "ledger_by_orderno.json"), JSON.stringify({ migratedAt: new Date().toISOString(), balance: bal, records: migrated }, null, 2));
 
   if (process.argv.includes("--json")) {
     const p = path.join(EXP, "runtime", "recon.json");
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    fs.writeFileSync(p, JSON.stringify(out, null, 2), "utf8");
+    auth.atomicWrite(p, JSON.stringify(out, null, 2));
     console.log("written " + p);
   } else {
     console.log("余额=" + bal + " 未结数=" + unc + " 订单条数=" + rows.length);
@@ -116,7 +118,7 @@ function classify(rows) {
     console.log("订单净额=" + cls.pnl.toFixed(2));
     console.log("\n明细：");
     for (const r of rows) {
-      const tag = r.result === 4 ? "赢" : r.result === 5 ? "赢半" : r.result === 3 ? "输" : "待结";
+      const tag = r.result === 4 ? "赢" : r.result === 5 ? "赢半" : r.result === 3 ? "输" : r.result === 2 ? "走水" : r.result === 6 ? "输半" : "待结";
       console.log(`  ${r.betNo} | ${tag} | ${r.match} | ${r.play} ${r.option} | 注${r.bet} | 派${r.back} | 赔${r.odds ?? "-"}`);
     }
   }

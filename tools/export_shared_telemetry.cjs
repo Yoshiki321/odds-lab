@@ -157,7 +157,7 @@ for (const f of files) {
   let txt = "";
   try { txt = fs.readFileSync(path.join(WORKTREE, f), "utf8"); } catch { continue; }
   if (/(api_credentials|checkid|x-api-|cookie|password|sportWallet|ledger_user_orders|app\/config\/db\.json)/i.test(txt) ||
-      /"platformOrderId"\s*:\s*"?[1-9]/.test(txt) || /"orderNo"\s*:\s*"\d/.test(txt) || /"betNo"\s*:\s*"\d/.test(txt)) {
+      /"platformOrderId"\s*:\s*"?[1-9]/.test(txt) || /"orderNo"\s*:\s*"\d/.test(txt) || /"betNo"\s*:\s*"\d/.test(txt) || /"userId"\s*:\s*"?\d{6,}/.test(txt)) {
     badContent.push(f);
   }
 }

@@ -7,7 +7,7 @@
  * 冻结规则：
  *  - 主窗口 [T-35, T-30]，取"响应完整返回时刻"落在窗口内的最新成功记录
  *  - 辅助窗口 [T-25, T-20] 单独记 aux，不并入主样本
- *  - 收盘窗口 [T-2, T-1] 记 closingOk，用于 CLV 配对
+ *  - 收盘窗口 [T-4, T-1] 记 closingOk，用于 CLV 配对
  *  - 窗口内无成功 → missing
  *  - 原始响应只增不改，写哈希；日志不含凭据
  */
@@ -38,7 +38,14 @@ const bj = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", 
 const bjDate = (ms) => bj(new Date(ms)).slice(0, 10);
 const log = (obj) => { fs.mkdirSync(SNAP, { recursive: true }); fs.appendFileSync(LOG, JSON.stringify(obj) + "\n", "utf8"); };
 const readState = () => { try { return JSON.parse(fs.readFileSync(STATE, "utf8")); } catch { return { missing: {}, seen: {} }; } };
-const writeState = (s) => { fs.mkdirSync(SNAP, { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(s, null, 2), "utf8"); };
+const writeState = (s) => { auth.atomicWrite(STATE, JSON.stringify(s, null, 2)); };
+
+/** 区分真实鉴权失效（如 0401013）与短暂网络抖动，防止网络报错误锁看门狗自动重启 */
+function isAuthError(code, msg) {
+  const c = String(code || "").trim();
+  if (c === "0401013" || c === "401" || c === "403") return true;
+  return /过期|重新登录|未登录|鉴权|无凭据|token|unauth/i.test(String(msg || ""));
+}
 
 /** 纯函数：给定开赛时间与当前时刻，返回所属窗口 */
 function windowOf(kickoffMs, nowMs) {
@@ -100,7 +107,11 @@ async function fetchMatches() {
 }
 
 async function collectOne(c, m, windowLabel, nowMs) {
-  const t1 = c.templates.getMatchBaseInfoByOddsPB;
+  const t1 = c.templates && c.templates.getMatchBaseInfoByOddsPB;
+  if (!t1 || !t1.url) {
+    const endMs = Date.now();
+    return { rec: { matchId: m.mid, league: m.league, home: m.home, away: m.away, kickoffMs: m.kickoffMs, kickoffBJ: bj(new Date(m.kickoffMs)), window: windowLabel, reqStartMs: endMs, reqEndMs: endMs, schemaVersion: "v2-envelope", reqStartUtc: new Date(endMs).toISOString(), reqEndUtc: new Date(endMs).toISOString(), reqStartBJ: bj(new Date(endMs)), reqEndBJ: bj(new Date(endMs)), serverMs: null, clockOffsetMs: null, ok: false, reason: "缺少 getMatchBaseInfoByOddsPB 模板", odds: null, hash: null, minutesBeforeKickoffAtEnd: +((m.kickoffMs - endMs) / 60000).toFixed(2) }, rawText: null };
+  }
   const body = JSON.parse(t1.post || "{}"); body.mid = m.mid;
   const startMs = Date.now();
   let ok = false, reason = null, odds = null, serverMs = null, hash = null, rawText = null, endMs = startMs;
@@ -225,11 +236,12 @@ async function runOnce() {
   }
   state.heartbeat = { at: bj(new Date()), atMs: now, dueCount: due.length, clockOffsetMs: clock.offsetMs };
   state.authError = null;
+  state.lastNetworkError = null;
   writeState(state);
   return { due: due.length, results, clock };
 }
 
-module.exports = { windowOf, pickMain, runOnce, MAIN_LO, MAIN_HI, AUX_LO, AUX_HI, CLOSING_LO, CLOSING_HI, CLOCK_TOLERANCE_MS };
+module.exports = { windowOf, pickMain, runOnce, isAuthError, MAIN_LO, MAIN_HI, AUX_LO, AUX_HI, CLOSING_LO, CLOSING_HI, CLOCK_TOLERANCE_MS };
 
 if (require.main === module) {
   (async () => {
@@ -250,7 +262,7 @@ if (require.main === module) {
       catch (e) {
         const rec = { type: "api_error", at: bj(new Date()), code: e.code || null, error: e.message };
         if (Date.now() - lastErrLogMs > 10 * 60000) { log(rec); lastErrLogMs = Date.now(); }
-        try { const s = readState(); s.authError = { at: rec.at, code: rec.code, msg: e.message }; writeState(s); } catch {}
+        try { const s = readState(); if (isAuthError(rec.code, e.message)) { s.authError = { at: rec.at, code: rec.code, msg: e.message }; } else { s.lastNetworkError = { at: rec.at, code: rec.code, msg: e.message }; } writeState(s); } catch {}
         console.error("ERR " + e.message);
       } finally {
         clearTimeout(killTimer);

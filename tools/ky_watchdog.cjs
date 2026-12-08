@@ -1,12 +1,13 @@
 /**
- * ky_watchdog.cjs — 采集器健康自检（供 Windows 任务计划每分钟调用）
- * 只做三件事：查心跳、查鉴权错误、查连续失败；结果写到 snapshots/HEALTH.md
- * 不修改采集器状态、不下注、不碰账本。
+ * ky_watchdog.cjs — 采集器健康自检与自愈（供 Windows 任务计划每分钟调用）
+ * 职责：查心跳（无鉴权错误且停摆超5分钟时共享冷却自动重启）、查鉴权错误、查连续失败、同步模板头；结果写到 snapshots/HEALTH.md
+ * 不下注、不碰账本。
  */
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 const cp = require("node:child_process");
+const { atomicWrite } = require("./ky_api_auth.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const SNAP = path.join(ROOT, "data", "experiment_survival_100", "snapshots");
@@ -16,18 +17,11 @@ const OUT = path.join(SNAP, "HEALTH.md");
 const ALERT_STATE = path.join(SNAP, "_alert_state.json");
 const STALE_MS = 120000; // 心跳超过 2 分钟没更新视为停摆
 const RESTART_STALE_MS = 5 * 60000; // 超过 5 分钟才自动重启，避免误判
-const RESTART_STATE = path.join(ROOT, "data", "experiment_survival_100", "runtime", "watchdog_restart_state.json");
+const RESTART_STATE = path.join(ROOT, "data", "experiment_survival_100", "runtime", "collector_restart_state.json");
 const REPEAT_MS = 30 * 60000; // 异常持续时每 30 分钟提醒一次，避免骚扰
 
 function parse(line) {
   try { return JSON.parse(line); } catch { return null; }
-}
-
-function atomicWrite(fp, content, opts = {}) {
-  fs.mkdirSync(path.dirname(fp), { recursive: true });
-  const tmp = `${fp}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmp, content, { encoding: "utf8", ...opts });
-  fs.renameSync(tmp, fp);
 }
 
 function restartCollector(reason) {
@@ -36,8 +30,7 @@ function restartCollector(reason) {
   if (Date.now() - last < RESTART_STALE_MS) return false;
   const ps = "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -match 'ky_snapshot_collector' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-ScheduledTask -TaskName KYCollector";
   cp.execFileSync("powershell", ["-NoProfile", "-Command", ps], { timeout: 30000, stdio: "ignore" });
-  fs.mkdirSync(path.dirname(RESTART_STATE), { recursive: true });
-  fs.writeFileSync(RESTART_STATE, JSON.stringify({ lastRestartMs: Date.now(), reason }, null, 2), "utf8");
+  atomicWrite(RESTART_STATE, JSON.stringify({ lastRestartMs: Date.now(), source: "ky_watchdog", reason }, null, 2));
   return true;
 }
 
@@ -105,7 +98,7 @@ function main() {
     const CRED = path.join(ROOT, "data", "experiment_survival_100", "runtime", "api_credentials.json");
     const cred = JSON.parse(fs.readFileSync(CRED, "utf8"));
     const a = cred.templates && cred.templates.getOriginalDataPB;
-    const targets = ["getMatchBaseInfoByOddsPB", "countUnsettleTickets", "structureMatchBaseInfoByMidsPB"];
+    const targets = ["getMatchBaseInfoByOddsPB", "countUnsettleTickets", "structureMatchBaseInfoByMidsPB", "getOrderListPB"];
     if (a && a.headers) {
       for (const name of targets) {
         const b = cred.templates[name];
@@ -150,7 +143,7 @@ function main() {
   lines.push("");
   atomicWrite(OUT, lines.join("\n"));
 
-  // 主动告警：修复原 Bug——仅在真正发送通知时更新 lastNotifiedAt，保证每 30 分钟提醒生效
+  // 主动告警：仅在真正发送通知时更新 lastNotifiedAt，保证每 30 分钟提醒生效
   let prev = {};
   try { prev = JSON.parse(fs.readFileSync(ALERT_STATE, "utf8")); } catch {}
   const prevNotifiedAt = Number.isFinite(prev.lastNotifiedAt) ? prev.lastNotifiedAt : prev.at;

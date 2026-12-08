@@ -7,17 +7,19 @@ const auth = require("./ky_api_auth.cjs");
 
 const unwrap = (t) => { const j = JSON.parse(t); return typeof j.data === "string" && j.data.startsWith("H4sI") ? JSON.parse(zlib.gunzipSync(Buffer.from(j.data, "base64")).toString("utf8")) : j; };
 const bj = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai", hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(d);
-const CODE = { 0: "未结", 3: "输", 4: "赢", 5: "赢半", 6: "输半(推测)" };
+const CODE = { 0: "未结", 2: "走水", 3: "输", 4: "赢", 5: "赢半", 6: "输半", 7: "取消", 8: "退本" };
 
 (async () => {
   const orderNos = process.argv.slice(2);
   if (orderNos.length === 0) { console.log(JSON.stringify({ ok: false, reason: "缺少订单号参数" })); process.exit(1); }
   const LOG = path.join(__dirname, "..", "data", "experiment_survival_100", "runtime", "watch_orders.log");
-  const log = (s) => { fs.appendFileSync(LOG, s + "\n", "utf8"); console.log(s); };
+  const log = (s) => { fs.mkdirSync(path.dirname(LOG), { recursive: true }); fs.appendFileSync(LOG, s + "\n", "utf8"); console.log(s); };
   const c = auth.load();
-  const base = c.templates.getOriginalDataPB;
+  if (!c || !c.templates) throw new Error("无可用凭据");
+  const base = c.templates.getOriginalDataPB || c.templates.getMatchBaseInfoByOddsPB;
+  if (!base || !base.url) throw new Error("凭据缺少可用接口模板");
   const origin = new URL(base.url).origin;
-  const uid = "534989530547739322";
+  const uid = auth.getUserId(c);
   const started = Date.now();
   log(`[${bj(new Date())}] 开始监视订单 ${orderNos.join(",")}`);
   const pending = new Set(orderNos);
@@ -27,7 +29,7 @@ const CODE = { 0: "未结", 3: "输", 4: "赢", 5: "赢半", 6: "输半(推测)"
         for (const status of [1, 2, 3]) {
           const url = origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now();
           const body = { orderTypeFilter: 0, orderBy: 0, timeType: 1, orderStatus: status, selected: 0, enablePreSettle: 1, userId: uid, page: 1, size: 50 };
-          const o = unwrap(await (await fetch(url, { method: "POST", headers: { ...base.headers, "content-type": "application/json" }, body: JSON.stringify(body) })).text());
+          const o = unwrap(await (await fetch(url, { method: "POST", headers: { ...base.headers, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).text());
           for (const r of o.records || []) {
             const d = (r.detailList || [])[0] || {};
             const orderNo = String(d.betNo || r.orderNo);
@@ -48,4 +50,4 @@ const CODE = { 0: "未结", 3: "输", 4: "赢", 5: "赢半", 6: "输半(推测)"
     await new Promise((r) => setTimeout(r, 45000));
   }
   process.exit(0);
-})();
+})().catch((e) => { console.error("ERR " + e.message); process.exit(1); });

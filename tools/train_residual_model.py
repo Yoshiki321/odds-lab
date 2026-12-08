@@ -3,20 +3,20 @@
 tools/train_residual_model.py — Odds-Lab 足球“市场先验 + Dixon-Coles 残差”训练与 Walk-Forward 验证器
 
 核心架构（零第三方依赖，纯 Python 3 标准库）：
-  1. 市场先验：对 1X2 盘口使用幂函数去水（Power Method）消除热门-冷门偏差，得 p_mkt。
-  2. 统计底座：带时间衰减（半衰期 180 天）的分主客场攻防 Dixon-Coles 泊松分布，得 p_stat。
-  3. 残差融合：在 logit 空间用带 L2 正则的逻辑回归预测增量偏差：
-       logit(p_hat) = w0 * logit(p_mkt) + w1 * logit(p_stat) + w2 * delta_line + w3 * fatigue + b
-  4. 概率校准：在验证窗口上做温度缩放（Temperature Scaling）防止过度自信。
+  1. 市场先验：对 1X2 / 亚盘盘口使用幂函数去水（Power Method）消除热门-冷门偏差，得 p_mkt。
+  2. 统计底座：带时间衰减（半衰期 180 天）+ 对手强度迭代修正 + 按日缓存的 Dixon-Coles 泊松分布，得 p_stat。
+  3. 残差融合：在 logit 空间用带 L2 正则的精确牛顿法（IRLS）预测增量偏差：
+       logit(p_hat) = w0 * logit(p_mkt) + w1 * (logit(p_stat) - logit(p_mkt)) + w2 * delta_line + w3 * fatigue + b
+  4. 概率校准：在严格历史验证窗口上做温度缩放（Temperature Scaling，零泄露）防止过度自信。
   5. 样本外准入（Fail-Closed）：
-       - 仅用物理已完赛历史（kickoff + 180min <= predict_ms，或无时刻旧数据的 -36h 缓冲）
+       - 仅用物理已完赛历史（零同日泄露），实时计算休整天数疲劳差（rest_h - rest_a）
        - 按比赛日做 Block Bootstrap 95% 置信区间
        - 只有同时满足 n >= 300 且 Brier 95% CI 上界 < 0（显著优于市场基线），才写 verified=True；
          否则一律 verified=False，信号门保持关闭。
 
 用法：
   python3 tools/train_residual_model.py --self-test
-  python3 tools/train_residual_model.py --dataset data/experiment_survival_100/dataset/rows.jsonl
+  python3 tools/train_residual_model.py --football-data data/football_data.jsonl [--target home|ah]
 """
 
 import argparse
@@ -75,55 +75,95 @@ def poisson_pmf(k: int, lam: float) -> float:
     return math.exp(-lam) * (lam ** k) / math.factorial(k)
 
 
-def dixon_coles_1x2(lam_h: float, lam_a: float, rho: float = -0.10, max_goals: int = 10):
-    """带低比分相关性修正的 Dixon-Coles 胜平负概率"""
-    ph = [poisson_pmf(i, max(0.05, lam_h)) for i in range(max_goals + 1)]
-    pa = [poisson_pmf(j, max(0.05, lam_a)) for j in range(max_goals + 1)]
-    p_h = p_d = p_a = 0.0
+def dixon_coles_matrix(lam_h: float, lam_a: float, rho: float = -0.10, max_goals: int = 10):
+    """生成归一化 Dixon-Coles 比分概率矩阵"""
+    lh = max(0.05, lam_h)
+    la = max(0.05, lam_a)
+    ph = [poisson_pmf(i, lh) for i in range(max_goals + 1)]
+    pa = [poisson_pmf(j, la) for j in range(max_goals + 1)]
+    mat = [[0.0] * (max_goals + 1) for _ in range(max_goals + 1)]
+    z = 0.0
     for i in range(max_goals + 1):
         for j in range(max_goals + 1):
             tau = 1.0
             if i == 0 and j == 0:
-                tau = 1.0 - lam_h * lam_a * rho
+                tau = 1.0 - lh * la * rho
             elif i == 0 and j == 1:
-                tau = 1.0 + lam_h * rho
+                tau = 1.0 + lh * rho
             elif i == 1 and j == 0:
-                tau = 1.0 + lam_a * rho
+                tau = 1.0 + la * rho
             elif i == 1 and j == 1:
                 tau = 1.0 - rho
             p = max(0.0, ph[i] * pa[j] * tau)
+            mat[i][j] = p
+            z += p
+    if z > 0:
+        for i in range(max_goals + 1):
+            for j in range(max_goals + 1):
+                mat[i][j] /= z
+    return mat
+
+
+def dixon_coles_1x2(lam_h: float, lam_a: float, rho: float = -0.10, max_goals: int = 10):
+    """带低比分相关性修正的 Dixon-Coles 胜平负概率"""
+    mat = dixon_coles_matrix(lam_h, lam_a, rho, max_goals)
+    p_h = p_d = p_a = 0.0
+    for i in range(max_goals + 1):
+        for j in range(max_goals + 1):
             if i > j:
-                p_h += p
+                p_h += mat[i][j]
             elif i == j:
-                p_d += p
+                p_d += mat[i][j]
             else:
-                p_a += p
+                p_a += mat[i][j]
     z = p_h + p_d + p_a
     if z <= 0:
         return (1 / 3, 1 / 3, 1 / 3)
     return (p_h / z, p_d / z, p_a / z)
 
 
-class TimeDecayedTeamRatings:
-    """时间衰减（半衰期 180 天）分主客场攻防强度估计"""
+def dixon_coles_ah_cover_prob(lam_h: float, lam_a: float, line: float, rho: float = -0.10, max_goals: int = 10):
+    """Dixon-Coles 主队让球线条件胜率（扣除走水后 pWin / (pWin + pLose)，支持四分之一盘 50/50 拆盘）"""
+    mat = dixon_coles_matrix(lam_h, lam_a, rho, max_goals)
+    scaled = round(line * 4)
+    lines = [line - 0.25, line + 0.25] if (scaled % 2 != 0) else [line]
+    p_win = p_lose = 0.0
+    for L in lines:
+        w = l = 0.0
+        for i in range(max_goals + 1):
+            for j in range(max_goals + 1):
+                diff = (i - j) + L
+                if diff > 1e-9:
+                    w += mat[i][j]
+                elif diff < -1e-9:
+                    l += mat[i][j]
+        p_win += w / len(lines)
+        p_lose += l / len(lines)
+    denom = p_win + p_lose
+    return clip(p_win / denom) if denom > 1e-6 else 0.5
 
-    def __init__(self, half_life_days: float = HALF_LIFE_DAYS, shrink_k: float = 8.0):
+
+class TimeDecayedTeamRatings:
+    """时间衰减（半衰期 180 天）+ 对手强度迭代修正 + 按日缓存的分主客场攻防强度估计"""
+
+    def __init__(self, half_life_days: float = HALF_LIFE_DAYS, shrink_k: float = 8.0, iters: int = 3):
         self.decay = math.log(2.0) / half_life_days
         self.shrink_k = shrink_k
+        self.iters = iters
         self.matches = []  # (day_num, h_id, a_id, hg, ag)
+        self._cache_day = None
+        self._cache_len = -1
+        self._cache_state = None
 
     def add(self, day_num: float, h_id: str, a_id: str, hg: int, ag: int):
         self.matches.append((day_num, h_id, a_id, hg, ag))
 
-    def predict_1x2(self, cur_day: float, h_id: str, a_id: str):
-        w_tot = h_tot = a_tot = 0.0
-        hf = defaultdict(float)
-        ha = defaultdict(float)
-        hw = defaultdict(float)
-        af = defaultdict(float)
-        aa = defaultdict(float)
-        aw = defaultdict(float)
+    def _fit_for_day(self, cur_day: float):
+        if self._cache_day == cur_day and self._cache_len == len(self.matches) and self._cache_state is not None:
+            return self._cache_state
 
+        w_tot = h_tot = a_tot = 0.0
+        active = []
         for d, hid, aid, hg, ag in self.matches:
             dt = cur_day - d
             if dt <= 0:
@@ -132,85 +172,158 @@ class TimeDecayedTeamRatings:
             w_tot += w
             h_tot += w * hg
             a_tot += w * ag
-            hf[hid] += w * hg
-            ha[hid] += w * ag
-            hw[hid] += w
-            af[aid] += w * ag
-            aa[aid] += w * hg
-            aw[aid] += w
+            active.append((w, hid, aid, hg, ag))
 
         if w_tot < 5.0:
-            return (0.45, 0.27, 0.28)
+            self._cache_day = cur_day
+            self._cache_len = len(self.matches)
+            self._cache_state = None
+            return None
 
         lg_h = max(0.4, h_tot / w_tot)
         lg_a = max(0.4, a_tot / w_tot)
         k = self.shrink_k
 
-        off_h = ((hf[h_id] / lg_h) + k) / (hw[h_id] + k)
-        def_h = ((ha[h_id] / lg_a) + k) / (hw[h_id] + k)
-        off_a = ((af[a_id] / lg_a) + k) / (aw[a_id] + k)
-        def_a = ((aa[a_id] / lg_h) + k) / (aw[a_id] + k)
+        # 迭代对手强度修正：进攻按对手防守加权，防守按对手进攻加权
+        off_h = defaultdict(lambda: 1.0)
+        def_h = defaultdict(lambda: 1.0)
+        off_a = defaultdict(lambda: 1.0)
+        def_a = defaultdict(lambda: 1.0)
 
-        lam_h = max(0.15, min(4.5, lg_h * off_h * def_a))
-        lam_a = max(0.15, min(4.5, lg_a * off_a * def_h))
+        for _ in range(self.iters):
+            num_oh, den_oh = defaultdict(float), defaultdict(float)
+            num_dh, den_dh = defaultdict(float), defaultdict(float)
+            num_oa, den_oa = defaultdict(float), defaultdict(float)
+            num_da, den_da = defaultdict(float), defaultdict(float)
+            for w, hid, aid, hg, ag in active:
+                num_oh[hid] += w * hg
+                den_oh[hid] += w * lg_h * def_a[aid]
+                num_dh[hid] += w * ag
+                den_dh[hid] += w * lg_a * off_a[aid]
+                num_oa[aid] += w * ag
+                den_oa[aid] += w * lg_a * def_h[hid]
+                num_da[aid] += w * hg
+                den_da[aid] += w * lg_h * off_h[hid]
+            for tid in set(den_oh.keys()) | set(den_dh.keys()):
+                off_h[tid] = max(0.25, min(3.5, (num_oh[tid] + k * lg_h) / (den_oh[tid] + k * lg_h)))
+                def_h[tid] = max(0.25, min(3.5, (num_dh[tid] + k * lg_a) / (den_dh[tid] + k * lg_a)))
+            for tid in set(den_oa.keys()) | set(den_da.keys()):
+                off_a[tid] = max(0.25, min(3.5, (num_oa[tid] + k * lg_a) / (den_oa[tid] + k * lg_a)))
+                def_a[tid] = max(0.25, min(3.5, (num_da[tid] + k * lg_h) / (den_da[tid] + k * lg_h)))
+
+        self._cache_day = cur_day
+        self._cache_len = len(self.matches)
+        self._cache_state = (lg_h, lg_a, off_h, def_h, off_a, def_a)
+        return self._cache_state
+
+    def predict_lambdas(self, cur_day: float, h_id: str, a_id: str):
+        st = self._fit_for_day(cur_day)
+        if st is None:
+            return (1.45, 1.15)
+        lg_h, lg_a, off_h, def_h, off_a, def_a = st
+        lam_h = max(0.15, min(4.5, lg_h * off_h[h_id] * def_a[a_id]))
+        lam_a = max(0.15, min(4.5, lg_a * off_a[a_id] * def_h[h_id]))
+        return (lam_h, lam_a)
+
+    def predict_1x2(self, cur_day: float, h_id: str, a_id: str):
+        st = self._fit_for_day(cur_day)
+        if st is None:
+            return (0.45, 0.27, 0.28)
+        lam_h, lam_a = self.predict_lambdas(cur_day, h_id, a_id)
         return dixon_coles_1x2(lam_h, lam_a)
 
 
-def fit_l2_logistic(X, y, l2: float = 5.0, lr: float = 0.05, steps: int = 300):
+def _solve_linear_system(A, b):
+    """高斯消元（列主元）求解小型线性方程组 Ax = b"""
+    n = len(b)
+    M = [row[:] + [b[i]] for i, row in enumerate(A)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        if abs(M[piv][col]) < 1e-12:
+            return None
+        M[col], M[piv] = M[piv], M[col]
+        div = M[col][col]
+        for j in range(col, n + 1):
+            M[col][j] /= div
+        for r in range(n):
+            if r == col:
+                continue
+            factor = M[r][col]
+            if factor == 0.0:
+                continue
+            for j in range(col, n + 1):
+                M[r][j] -= factor * M[col][j]
+    return [M[i][n] for i in range(n)]
+
+
+def fit_l2_logistic(X, y, l2: float = 12.0, lr: float = 0.05, steps: int = 25):
     """
-    带 L2 正则的残差逻辑回归（以第 0 维 logit(p_mkt) 为锚点，权重锚定先验 w0=1.0 附近）。
-    惩罚项对 (w0 - 1)^2 + sum_{j>=1} w_j^2 施加收缩：样本不足时自动退回市场概率。
+    带 L2 正则的残差逻辑回归（IRLS / 阻尼牛顿法，以第 0 维 logit(p_mkt) 锚定先验 w0=1.0）。
+    惩罚项对 0.5 * l2 * ((w0 - 1)^2 + sum_{j>=1} w_j^2 + b^2) 施加收缩：样本不足时自动退回市场概率。
     """
     if not X:
         return [1.0, 0.0, 0.0, 0.0, 0.0]
     dim = len(X[0])
-    w = [0.0] * dim
-    w[0] = 1.0  # 市场先验锚点
-    b = 0.0
-    n = float(len(X))
+    p_dim = dim + 1  # 最后一维为截距 b
+    theta = [0.0] * p_dim
+    theta[0] = 1.0  # 市场先验锚点
+    prior = [0.0] * p_dim
+    prior[0] = 1.0
 
     for _ in range(steps):
-        gw = [0.0] * dim
-        gb = 0.0
+        g = [l2 * (theta[j] - prior[j]) for j in range(p_dim)]
+        H = [[l2 if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
         for xi, yi in zip(X, y):
-            z = b + sum(wj * xj for wj, xj in zip(w, xi))
+            xv = list(xi) + [1.0]
+            z = sum(theta[j] * xv[j] for j in range(p_dim))
             p = sigmoid(z)
             err = p - yi
-            gb += err
-            for j in range(dim):
-                gw[j] += err * xi[j]
-        # 锚向市场先验的 L2 梯度
-        gw[0] = gw[0] / n + (l2 / n) * (w[0] - 1.0)
-        for j in range(1, dim):
-            gw[j] = gw[j] / n + (l2 / n) * w[j]
-        gb = gb / n + (l2 / n) * b
+            w_var = max(1e-6, p * (1.0 - p))
+            for i in range(p_dim):
+                g[i] += err * xv[i]
+                for j in range(i, p_dim):
+                    H[i][j] += w_var * xv[i] * xv[j]
+        for i in range(p_dim):
+            for j in range(i):
+                H[i][j] = H[j][i]
 
-        w[0] -= lr * gw[0]
-        for j in range(1, dim):
-            w[j] -= lr * gw[j]
-        b -= lr * gb
+        delta = _solve_linear_system(H, g)
+        if delta is None:
+            break
+        max_step = max(abs(d) for d in delta)
+        scale = min(1.0, 2.0 / max_step) if max_step > 2.0 else 1.0
+        for j in range(p_dim):
+            theta[j] -= scale * delta[j]
+        if max_step < 1e-7:
+            break
 
-    return w + [b]
+    return theta
 
 
-def predict_residual(params, x):
+def predict_residual_logit(params, x):
     w, b = params[:-1], params[-1]
-    return sigmoid(b + sum(wj * xj for wj, xj in zip(w, x)))
+    return b + sum(wj * xj for wj, xj in zip(w, x))
 
 
-def fit_temperature(logits_list, y_list):
-    """在验证集上搜索温度缩放 T in [0.5, 3.0] 最小化 LogLoss"""
-    if len(logits_list) < 20:
+def predict_residual(params, x, temperature: float = 1.0):
+    z = predict_residual_logit(params, x)
+    return sigmoid(z / max(0.25, temperature))
+
+
+def fit_temperature(logits_list, y_list, prior_strength: float = 2.0):
+    """在严格历史验证集上搜索带先验正则（锚向 T=1.0）的温度缩放 T in [0.70, 2.00]，防止小样本过拟合"""
+    if len(logits_list) < 40:
         return 1.0
-    best_t, best_ll = 1.0, float("inf")
-    for k in range(50, 301, 5):
+    best_t, best_obj = 1.0, float("inf")
+    for k in range(70, 201, 5):
         t = k / 100.0
         ll = 0.0
         for z, y in zip(logits_list, y_list):
             p = clip(sigmoid(z / t))
             ll -= y * math.log(p) + (1.0 - y) * math.log(1.0 - p)
-        if ll < best_ll:
-            best_ll, best_t = ll, t
+        obj = ll + prior_strength * ((t - 1.0) ** 2)
+        if obj < best_obj:
+            best_obj, best_t = obj, t
     return best_t
 
 
@@ -235,19 +348,23 @@ def block_bootstrap_ci(records_by_date, n_boot: int = 1000, seed: int = 42):
     return (round(diffs[int(0.025 * len(diffs))], 6), round(diffs[int(0.975 * len(diffs))], 6))
 
 
-def evaluate_walk_forward(samples):
+def evaluate_walk_forward(samples, target: str = "home"):
     """
     samples: 按时间升序排列的列表，每项为：
-      { date, day_num, h_id, a_id, hg, ag, odds_1x2: [oh,od,oa], delta_line, fatigue, clv }
-    目标：二分类预测“主胜 (hg > ag)”，对比去水市场先验 p_mkt。
+      { date, day_num, h_id, a_id, hg, ag, odds_1x2: [oh,od,oa], ah_line?, odds_ah?: [oh,oa], delta_line, fatigue, clv }
+    target:
+      - "home": 1X2 主胜二分类 (hg > ag)
+      - "ah": 亚盘主队让球胜（自动跳过整盘走水场次）
     """
     ratings = TimeDecayedTeamRatings()
     X_hist, y_hist = [], []
+    val_logits, val_y = [], []
     by_date = defaultdict(list)
     m_brier = b_brier = m_ll = b_ll = 0.0
     clvs = []
     n_eval = 0
     latest_params = [1.0, 0.0, 0.0, 0.0, 0.0]
+    latest_temp = 1.0
 
     # 按日期分批（同日不互用，杜绝同日泄露）
     grouped = defaultdict(list)
@@ -256,26 +373,45 @@ def evaluate_walk_forward(samples):
 
     for day in sorted(grouped.keys()):
         day_items = grouped[day]
-        # 仅在积累足够历史后拟合残差参数
+        # 仅在积累足够历史后拟合残差参数与温度缩放（严格使用历史验证集，零泄露）
         if len(X_hist) >= 60:
-            latest_params = fit_l2_logistic(X_hist, y_hist, l2=12.0, lr=0.05, steps=200)
+            latest_params = fit_l2_logistic(X_hist, y_hist, l2=12.0)
+            latest_temp = fit_temperature(val_logits, val_y)
 
         for s in day_items:
-            p_mkt_vec = devig_power(s["odds_1x2"])
-            if not p_mkt_vec:
-                continue
-            p_mkt = clip(p_mkt_vec[0])
-            p_stat = clip(ratings.predict_1x2(s["day_num"], s["h_id"], s["a_id"])[0])
-            x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), float(s.get("delta_line", 0.0)), float(s.get("fatigue", 0.0))]
-            p_mod = clip(predict_residual(latest_params, x) if len(X_hist) >= 60 else p_mkt)
-            y = 1.0 if s["hg"] > s["ag"] else 0.0
+            if target == "ah":
+                if s.get("ah_line") is None or not s.get("odds_ah"):
+                    continue
+                ah_line = float(s["ah_line"])
+                diff = (s["hg"] - s["ag"]) + ah_line
+                if abs(diff) < 1e-9:
+                    continue  # 整盘走水不计入二分类胜负样本
+                p_ah_vec = devig_power(s["odds_ah"])
+                if not p_ah_vec:
+                    continue
+                p_mkt = clip(p_ah_vec[0])
+                lam_h, lam_a = ratings.predict_lambdas(s["day_num"], s["h_id"], s["a_id"])
+                p_stat = dixon_coles_ah_cover_prob(lam_h, lam_a, ah_line)
+                y = 1.0 if diff > 0 else 0.0
+            else:
+                p_mkt_vec = devig_power(s["odds_1x2"])
+                if not p_mkt_vec:
+                    continue
+                p_mkt = clip(p_mkt_vec[0])
+                p_stat = clip(ratings.predict_1x2(s["day_num"], s["h_id"], s["a_id"])[0])
+                y = 1.0 if s["hg"] > s["ag"] else 0.0
 
+            x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), float(s.get("delta_line", 0.0)), float(s.get("fatigue", 0.0))]
             if len(X_hist) >= 60:
+                raw_z = predict_residual_logit(latest_params, x)
+                p_mod = clip(sigmoid(raw_z / latest_temp))
                 m_brier += (p_mod - y) ** 2
                 b_brier += (p_mkt - y) ** 2
                 m_ll -= y * math.log(p_mod) + (1.0 - y) * math.log(1.0 - p_mod)
                 b_ll -= y * math.log(p_mkt) + (1.0 - y) * math.log(1.0 - p_mkt)
                 by_date[day].append((p_mod, p_mkt, y))
+                val_logits.append(raw_z)
+                val_y.append(y)
                 if s.get("clv") is not None:
                     clvs.append(float(s["clv"]))
                 n_eval += 1
@@ -295,7 +431,8 @@ def evaluate_walk_forward(samples):
     beats = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
 
     return {
-        "model": "football_residual_v1",
+        "model": f"football_residual_{target}_v2" if target != "home" else "football_residual_v1",
+        "target": target,
         "generatedAt": int(time.time() * 1000),
         "generatedAtIso": datetime.now(timezone.utc).isoformat(),
         "nEval": n_eval,
@@ -307,6 +444,7 @@ def evaluate_walk_forward(samples):
         "modelLogLoss": mean_m_ll,
         "baselineLogLoss": mean_b_ll,
         "meanClv": round(sum(clvs) / len(clvs), 6) if clvs else None,
+        "temperature": round(latest_temp, 3),
         "oosBeatsBaseline": beats,
         "verified": beats,  # Fail-Closed：仅 n>=300 且 95%CI 上界 < 0 才置 True
         "weights": {
@@ -320,7 +458,7 @@ def evaluate_walk_forward(samples):
 
 
 def run_self_test():
-    """用合成零泄露数据验证 Walk-Forward、残差回归、Block Bootstrap 与 Fail-Closed 门禁"""
+    """用合成零泄露数据验证 Walk-Forward、IRLS、温度缩放、对手强度修正与 Fail-Closed 门禁"""
     rng = random.Random(20261121)
     teams = [f"T{i}" for i in range(16)]
     samples = []
@@ -339,19 +477,25 @@ def run_self_test():
         samples.append({
             "date": date, "day_num": day_num, "h_id": h, "a_id": a,
             "hg": hg, "ag": ag, "odds_1x2": [oh, od, oa],
+            "ah_line": -0.5, "odds_ah": [1.92, 1.92],
             "delta_line": rng.uniform(-0.2, 0.2), "fatigue": rng.uniform(-1, 1),
         })
 
-    rep = evaluate_walk_forward(samples)
+    rep = evaluate_walk_forward(samples, target="home")
     assert rep["nEval"] == 60, f"expected 60 eval samples, got {rep['nEval']}"
     assert rep["verified"] is False, "Fail-Closed broken: n<300 must not be verified!"
     assert rep["brierDiffCi95"] is not None, "Expected valid block bootstrap CI"
+    assert 0.5 <= rep["temperature"] <= 3.0, f"unexpected temperature {rep['temperature']}"
+
+    rep_ah = evaluate_walk_forward(samples, target="ah")
+    assert rep_ah["nEval"] == 60, f"expected 60 AH eval samples, got {rep_ah['nEval']}"
+    assert rep_ah["verified"] is False, "AH Fail-Closed broken"
     print("SELF-TEST PASSED:", json.dumps(rep, ensure_ascii=False))
 
 
 def load_football_data_jsonl(path: str):
-    """将 fetch_football_data.py 产出的免费欧亚盘口 JSONL 转为 Walk-Forward 训练样本"""
-    samples = []
+    """将 fetch_football_data.py 产出的免费欧亚盘口 JSONL 转为 Walk-Forward 训练样本（含真实休整天数疲劳差）"""
+    raw_rows = []
     base_dt = datetime(2020, 1, 1)
     with open(path, encoding="utf8") as f:
         for line in f:
@@ -366,29 +510,44 @@ def load_football_data_jsonl(path: str):
                 continue
             dt = datetime.strptime(r["date"], "%Y-%m-%d")
             day_num = float((dt - base_dt).days)
-            # 计算 Sharp-Soft 初盘隐含概率差作为 delta_line 特征
-            p_sharp = devig_power(sharp)
-            p_soft = devig_power(r["softOpen1x2"]) if r.get("softOpen1x2") else None
-            delta_line = (p_sharp[0] - p_soft[0]) if (p_sharp and p_soft) else 0.0
-            # 计算 CLV（若存在收盘尖盘）
-            clv = None
-            if r.get("sharpClose1x2") and r.get("softOpen1x2"):
-                p_close = devig_power(r["sharpClose1x2"])
-                if p_close:
-                    clv = p_close[0] * r["softOpen1x2"][0] - 1.0
-            samples.append({
-                "date": r["date"],
-                "day_num": day_num,
-                "h_id": f"{r['leagueCode']}:{r['home']}",
-                "a_id": f"{r['leagueCode']}:{r['away']}",
-                "hg": int(r["hg"]),
-                "ag": int(r["ag"]),
-                "odds_1x2": sharp,
-                "delta_line": delta_line,
-                "fatigue": 0.0,
-                "clv": clv,
-            })
-    samples.sort(key=lambda x: x["date"])
+            raw_rows.append((day_num, r, sharp))
+
+    raw_rows.sort(key=lambda x: x[0])
+    last_played = {}
+    samples = []
+    for day_num, r, sharp in raw_rows:
+        h_id = f"{r['leagueCode']}:{r['home']}"
+        a_id = f"{r['leagueCode']}:{r['away']}"
+        rest_h = min(14.0, day_num - last_played[h_id]) if h_id in last_played else 7.0
+        rest_a = min(14.0, day_num - last_played[a_id]) if a_id in last_played else 7.0
+        fatigue = round((rest_h - rest_a) / 7.0, 4)
+
+        # 计算 Sharp-Soft 初盘隐含概率差作为 delta_line 特征
+        p_sharp = devig_power(sharp)
+        p_soft = devig_power(r["softOpen1x2"]) if r.get("softOpen1x2") else None
+        delta_line = (p_sharp[0] - p_soft[0]) if (p_sharp and p_soft) else 0.0
+        # 计算 CLV（若存在收盘尖盘）
+        clv = None
+        if r.get("sharpClose1x2") and r.get("softOpen1x2"):
+            p_close = devig_power(r["sharpClose1x2"])
+            if p_close:
+                clv = p_close[0] * r["softOpen1x2"][0] - 1.0
+        samples.append({
+            "date": r["date"],
+            "day_num": day_num,
+            "h_id": h_id,
+            "a_id": a_id,
+            "hg": int(r["hg"]),
+            "ag": int(r["ag"]),
+            "odds_1x2": sharp,
+            "ah_line": r.get("ahLine"),
+            "odds_ah": r.get("sharpOpenAh") or r.get("softOpenAh"),
+            "delta_line": delta_line,
+            "fatigue": fatigue,
+            "clv": clv,
+        })
+        last_played[h_id] = day_num
+        last_played[a_id] = day_num
     return samples
 
 
@@ -396,6 +555,7 @@ def main():
     ap = argparse.ArgumentParser(description="Odds-Lab 残差模型训练与 Walk-Forward 验证器")
     ap.add_argument("--self-test", action="store_true", help="运行合成数据自检")
     ap.add_argument("--football-data", default="", help="输入 fetch_football_data.py 生成的 JSONL 路径")
+    ap.add_argument("--target", choices=["home", "ah"], default="home", help="训练目标：home(1X2主胜) 或 ah(亚盘让球)")
     ap.add_argument("--out", default="data/experiment_survival_100/model/football_residual_v1.json")
     args = ap.parse_args()
     if args.self_test:
@@ -403,7 +563,7 @@ def main():
         return
     if args.football_data:
         samples = load_football_data_jsonl(args.football_data)
-        rep = evaluate_walk_forward(samples)
+        rep = evaluate_walk_forward(samples, target=args.target)
         rep["dataset"] = args.football_data
         rep["totalLoaded"] = len(samples)
         os.makedirs(os.path.dirname(args.out), exist_ok=True)

@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const auth = require("./ky_api_auth.cjs");
+const { parseKaiyunLine } = require("./weekly_audit.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
@@ -61,7 +62,12 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
   const curOdds = Number(opt.ov) / 100000;
   const curLine = String(g.hl.hv || "");
   if (Math.abs(curOdds - expOdds) > 0.10) deny("赔率偏差超 0.10，拒绝", { expect: expOdds, now: curOdds });
-  if (expLine !== null && curLine !== expLine) deny("线位已变，拒绝", { expect: expLine, now: curLine });
+  if (expLine !== null) {
+    const nCur = parseKaiyunLine(curLine);
+    const nExp = parseKaiyunLine(expLine);
+    const lineSame = (nCur !== null && nExp !== null) ? Math.abs(nCur - nExp) <= 1e-6 : (curLine === expLine);
+    if (!lineSame) deny("线位已变，拒绝", { expect: expLine, now: curLine });
+  }
 
   // 2) 风控四算（Fail-Closed：账本缺失或损坏一律拒绝）
   const balResp = await (await fetch(new URL(t1.url).origin + "/yewu12/user/amount?t=" + Date.now(), { headers: t1.headers, signal: AbortSignal.timeout(10000) })).json();
