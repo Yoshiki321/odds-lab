@@ -1,0 +1,532 @@
+/**
+ * ky_auto_executor.cjs — Odds-Lab 端到端自动化下注编排引擎（PAPER / SHADOW / LIVE 三态机）
+ *
+ * 完整闭环：
+ *   0) 进程防重入锁 + 物理熔断开关（runtime/KILL_SWITCH）检查
+ *   1) 实盘模式下先同步余额与自动结算在途单，释放可用敞口
+ *   2) 熔断与风控预检：余额、未结敞口、当日累计、累计亏损、当日亏损止损、连亏熔断
+ *   3) 调用 ky_ev_scan.cjs 扫盘（联合 1X2+OU Dixon-Coles 拟合）
+ *   4) 逐场执行五门禁 + 不确定性收缩凯利 + 并发窗口敞口等比缩放
+ *   5) +30s 二次盘口滑点复核（防盘口跳水/封盘/移盘）
+ *   6) 按模式执行：
+ *        - PAPER（默认）：写入模拟账本（virtual/auto_paper_ledger.json），零资金风险跑全闭环
+ *        - SHADOW：写信号文件并弹桌面通知，待人工确认
+ *        - LIVE：需显式 ALLOW_LIVE_BET=YES_I_CONFIRM + 模型 verified=true（或显式覆写），调用 ky_bet_live.cjs 单次下单
+ *   7) 全量决策写入 runtime/auto_executor.jsonl 审计日志
+ *
+ * 用法:
+ *   node tools/ky_auto_executor.cjs --mode paper [--hours 6] [--min-ev 0.03] [--no-wait]
+ *   node tools/ky_auto_executor.cjs --mode shadow
+ *   ALLOW_LIVE_BET=YES_I_CONFIRM node tools/ky_auto_executor.cjs --mode live
+ */
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const cp = require("node:child_process");
+const https = require("node:https");
+const zlib = require("node:zlib");
+const auth = require("./ky_api_auth.cjs");
+const { shrunkKelly, scaleConcurrentStakes } = require("./pricing.cjs");
+const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
+const { parseKaiyunLine } = require("./weekly_audit.cjs");
+const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
+
+const ROOT = path.resolve(__dirname, "..");
+const EXP = path.join(ROOT, "data", "experiment_survival_100");
+const RT = path.join(EXP, "runtime");
+const RISK_FILE = path.join(EXP, "risk_config.json");
+const LIVE_LEDGER_FILE = path.join(EXP, "ledger_user_orders.json");
+const PAPER_LEDGER_FILE = path.join(EXP, "virtual", "auto_paper_ledger.json");
+const MODEL_FOOTBALL = path.join(EXP, "model", "football_residual_v1.json");
+const KILL_SWITCH_FILE = path.join(RT, "KILL_SWITCH");
+const LOCK_FILE = path.join(RT, "auto_executor.lock");
+const AUDIT_LOG = path.join(RT, "auto_executor.jsonl");
+const SHADOW_OUT = path.join(EXP, "snapshots", "AUTO_SIGNALS.md");
+
+const BJ_OFFSET = 8 * 3600e3;
+const HTTP_TIMEOUT_MS = 15000;
+const SLIPPAGE_WAIT_MS = 30000;
+const LOCK_STALE_MS = 10 * 60000;
+
+const bjDate = (ms = Date.now()) => new Date(ms + BJ_OFFSET).toISOString().slice(0, 10);
+const bjStr = (ms = Date.now()) => new Date(ms + BJ_OFFSET).toISOString().replace("T", " ").slice(0, 19);
+
+function readJson(fp, fallback) {
+  try { return JSON.parse(fs.readFileSync(fp, "utf8")); } catch { return fallback; }
+}
+
+function appendAudit(event, payload = {}) {
+  fs.mkdirSync(RT, { recursive: true });
+  const rec = { at: new Date().toISOString(), atBJ: bjStr(), event, ...payload };
+  fs.appendFileSync(AUDIT_LOG, JSON.stringify(rec) + "\n", "utf8");
+  return rec;
+}
+
+/** 纯函数：基于账本计算连亏次数、当日盈亏、当日已投、在途敞口与累计亏损 */
+function computeRiskMetrics(ledger, todayBJ = bjDate()) {
+  const rows = Array.isArray(ledger) ? ledger : [];
+  const open = rows.filter((x) => x.status === "open" || x.result === "open");
+  const openRisk = open.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const dailyRows = rows.filter((x) => {
+    const ts = x.at || x.placedAt || "";
+    const d = typeof ts === "string" && ts.length >= 10 ? (ts.includes("T") ? bjDate(Date.parse(ts)) : ts.slice(0, 10)) : "";
+    return d === todayBJ;
+  });
+  const dailyStake = dailyRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const dailyPnl = dailyRows.reduce((s, x) => s + (Number.isFinite(Number(x.pnl)) ? Number(x.pnl) : 0), 0);
+  const dailyLoss = Math.max(0, -dailyPnl);
+
+  const settled = rows
+    .filter((x) => x.status === "settled" && Number.isFinite(Number(x.pnl)))
+    .sort((a, b) => Date.parse(a.settledAt || a.at || 0) - Date.parse(b.settledAt || b.at || 0));
+  const realizedPnl = settled.reduce((s, x) => s + Number(x.pnl), 0);
+  const realizedLoss = Math.max(0, -realizedPnl);
+
+  let consecutiveLosses = 0;
+  for (let i = settled.length - 1; i >= 0; i--) {
+    const p = Number(settled[i].pnl);
+    if (p < 0) consecutiveLosses++;
+    else if (p > 0) break; // 走水(pnl===0)不打断也不增加连亏
+  }
+
+  return {
+    openCount: open.length,
+    openRisk: +openRisk.toFixed(2),
+    dailyStake: +dailyStake.toFixed(2),
+    dailyPnl: +dailyPnl.toFixed(2),
+    dailyLoss: +dailyLoss.toFixed(2),
+    realizedPnl: +realizedPnl.toFixed(2),
+    realizedLoss: +realizedLoss.toFixed(2),
+    consecutiveLosses,
+    seenMids: new Set(rows.filter((x) => x.status === "open" || dailyRows.includes(x)).map((x) => String(x.mid || ""))),
+  };
+}
+
+/**
+ * 纯函数：全局熔断与硬门禁检查（Fail-Closed）
+ */
+function checkCircuitBreakers({
+  mode,
+  killSwitchActive,
+  allowLiveEnv,
+  allowUnverifiedEnv,
+  model,
+  risk,
+  metrics,
+  balance,
+  limits = {},
+}) {
+  const reasons = [];
+  if (killSwitchActive) reasons.push("物理熔断开关 runtime/KILL_SWITCH 已激活");
+  if (!risk || typeof risk !== "object") reasons.push("缺少 risk_config.json（Fail-Closed）");
+
+  const maxConsecLoss = Number(limits.consecutiveLossStop ?? 3);
+  const maxDailyLoss = Number(limits.dailyLossStop ?? (risk ? Math.min(Number(risk.dailyMaxRisk || 100), 30) : 30));
+  const maxConcurrentOpen = Number(limits.maxConcurrentOpenRisk ?? (risk ? Number(risk.maxConcurrentOpenRisk || 30) : 30));
+  const dailyMaxRisk = Number(risk ? risk.dailyMaxRisk : 0);
+  const expMaxLoss = Number(risk ? risk.experimentMaxLoss : 0);
+
+  if (metrics.consecutiveLosses >= maxConsecLoss) {
+    reasons.push(`触发连亏熔断：已连续亏损 ${metrics.consecutiveLosses} 笔（阈值 ${maxConsecLoss}）`);
+  }
+  if (metrics.dailyLoss >= maxDailyLoss) {
+    reasons.push(`触发当日止损：当日已亏 ${metrics.dailyLoss} 元（阈值 ${maxDailyLoss}）`);
+  }
+  if (metrics.openRisk >= maxConcurrentOpen) {
+    reasons.push(`在途敞口已满：${metrics.openRisk}/${maxConcurrentOpen} 元`);
+  }
+  if (dailyMaxRisk > 0 && metrics.dailyStake >= dailyMaxRisk) {
+    reasons.push(`当日下注额已满：${metrics.dailyStake}/${dailyMaxRisk} 元`);
+  }
+  if (expMaxLoss > 0 && metrics.realizedLoss + metrics.openRisk >= expMaxLoss) {
+    reasons.push(`累计亏损+在途已达实验上限：${metrics.realizedLoss + metrics.openRisk}/${expMaxLoss} 元`);
+  }
+
+  if (mode === "live") {
+    if (allowLiveEnv !== "YES_I_CONFIRM") {
+      reasons.push("实盘模式已锁定：需显式设置环境变量 ALLOW_LIVE_BET=YES_I_CONFIRM");
+    }
+    const modelVerified = !!(model && model.verified === true && model.oosBeatsBaseline === true);
+    if (!modelVerified && allowUnverifiedEnv !== "YES_I_UNDERSTAND") {
+      reasons.push("模型未通过 OOS 样本外验证（verified!=true），禁止实盘自动下单");
+    }
+    if (!Number.isFinite(balance) || balance < Number(risk?.singleMin || 10)) {
+      reasons.push(`实盘余额不足或不可读：balance=${balance}`);
+    }
+  }
+
+  return { ok: reasons.length === 0, reasons, maxConcurrentOpen, dailyMaxRisk, expMaxLoss };
+}
+
+/**
+ * 纯函数：结合不确定性收缩凯利 + 并发窗口敞口缩放 + 单注上下限，为通过门禁的候选列表分配注额
+ */
+function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure = 0.15, stdErr = 0.015, zScore = 1.0, maxBetsPerRun = 2 }) {
+  const singleMin = Number(risk?.singleMin ?? 10);
+  const singleMax = Math.min(Number(risk?.singleMax ?? 100), Number(risk?.maxConcurrentOpenRisk ?? 30));
+  const capOpen = Math.max(0, Number(risk?.maxConcurrentOpenRisk ?? 30) - metrics.openRisk);
+  const capDaily = Math.max(0, Number(risk?.dailyMaxRisk ?? 100) - metrics.dailyStake);
+  const capCum = Math.max(0, Number(risk?.experimentMaxLoss ?? 100) - metrics.realizedLoss - metrics.openRisk);
+  const remainingBudget = Math.min(capOpen, capDaily, capCum, bankroll);
+  if (remainingBudget < singleMin || !candidates.length) return [];
+
+  const sorted = [...candidates].sort((a, b) => b.ev - a.ev).slice(0, maxBetsPerRun);
+  const rawFracs = sorted.map((c) => shrunkKelly(c.ev / 100, c.odds, stdErr, zScore, 0.25, 0.025, 0.10));
+  const scaledFracs = scaleConcurrentStakes(rawFracs, maxWindowExposure);
+
+  const sized = [];
+  let used = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const frac = scaledFracs[i];
+    if (!(frac > 0)) continue;
+    let stake = Math.floor(bankroll * frac);
+    if (stake < singleMin) stake = singleMin; // 若凯利正值且低于最小起投，按最小单位试探（仍受剩余预算硬约束）
+    stake = Math.min(stake, singleMax, Math.floor(remainingBudget - used));
+    if (stake < singleMin) continue;
+    sized.push({ ...sorted[i], kellyFrac: +frac.toFixed(4), stake });
+    used += stake;
+  }
+  return sized;
+}
+
+function httpsGet(u, headers) {
+  return new Promise((res, rej) => {
+    const r = https.get(u, { headers, rejectUnauthorized: false, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+      let d = ""; rr.on("data", (x) => d += x); rr.on("end", () => res(d));
+    });
+    r.on("timeout", () => r.destroy(new Error("GET timeout")));
+    r.on("error", rej);
+  });
+}
+
+function httpsPost(u, headers, bodyObj) {
+  return new Promise((res, rej) => {
+    const d = JSON.stringify(bodyObj);
+    const r = https.request(u, {
+      method: "POST",
+      rejectUnauthorized: false,
+      timeout: HTTP_TIMEOUT_MS,
+      headers: { ...headers, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
+    }, (rr) => {
+      let s = ""; rr.on("data", (x) => s += x); rr.on("end", () => res(s));
+    });
+    r.on("timeout", () => r.destroy(new Error("POST timeout")));
+    r.on("error", rej);
+    r.write(d);
+    r.end();
+  });
+}
+
+function unwrap(raw) {
+  const j = JSON.parse(raw);
+  if (typeof j.data === "string" && j.data.startsWith("H4sI")) {
+    return JSON.parse(zlib.gunzipSync(Buffer.from(j.data, "base64")).toString("utf8"));
+  }
+  return j;
+}
+
+async function fetchLiveBalance(c) {
+  const t = c && c.templates && (c.templates.getMatchBaseInfoByOddsPB || c.templates.getOriginalDataPB);
+  if (!t || !t.url) return null;
+  try {
+    const j = JSON.parse(await httpsGet(new URL(t.url).origin + "/yewu12/user/amount?t=" + Date.now(), t.headers));
+    return Number(j?.data?.amount);
+  } catch { return null; }
+}
+
+/** +30s 二次滑点复核：重新拉取目标场次实时盘口，校验未封盘、线位未变、赔率未大幅跳水 */
+async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS) {
+  if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+  const t = c && c.templates && c.templates.getMatchBaseInfoByOddsPB;
+  if (!t || !t.url) return { ok: false, reason: "缺少赔率复核模板" };
+  try {
+    const body = Object.assign(JSON.parse(t.post || "{}"), { mid: String(pick.mid) });
+    const dd = unwrap(await httpsPost(t.url.replace(/t=\d+/, "t=" + Date.now()), t.headers, body));
+    const m = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
+    if (!m) return { ok: false, reason: "复核时场次不存在或已封盘" };
+    const groups = ((m.playData && m.playData.length ? m.playData : m.hpsData) || []).flatMap((x) => x.hps || []);
+    const g = groups.find((x) => String(x.hpid) === "4");
+    if (!g || !g.hl || !Array.isArray(g.hl.ol) || g.hl.ol.length < 2) return { ok: false, reason: "复核时亚盘已挂起" };
+    const ot = pick.side === "主" ? "1" : "2";
+    const opt = g.hl.ol.find((x) => String(x.ot) === ot);
+    if (!opt) return { ok: false, reason: "复核时目标方向缺失" };
+    const curOdds = Number(opt.ov) / 1e5;
+    const curLine = parseKaiyunLine(g.hl.hv);
+    if (curLine === null || Math.abs(curLine - Number(pick.line)) > 1e-6) {
+      return { ok: false, reason: `复核时线位已变(${pick.line} -> ${g.hl.hv})` };
+    }
+    if (!Number.isFinite(curOdds) || curOdds <= 1 || pick.odds - curOdds > 0.08) {
+      return { ok: false, reason: `复核时赔率跳水(${pick.odds} -> ${curOdds})` };
+    }
+    return { ok: true, confirmOdds: curOdds, rawLine: String(g.hl.hv || "") };
+  } catch (e) {
+    return { ok: false, reason: "复核请求失败: " + e.message };
+  }
+}
+
+async function reconcileLiveLedger(c, ledger) {
+  const t = c && c.templates && (c.templates.getMatchBaseInfoByOddsPB || c.templates.getOriginalDataPB);
+  if (!t || !t.url) return ledger;
+  let uid;
+  try { uid = auth.getUserId(c); } catch { return ledger; }
+  try {
+    const body = { orderTypeFilter: 0, orderBy: 0, timeType: 0, orderStatus: 0, selected: 0, enablePreSettle: 0, userId: uid, page: 1, size: 50 };
+    const d = unwrap(await httpsPost(new URL(t.url).origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now(), t.headers, body));
+    const recs = (d && d.records) || [];
+    let changed = false;
+    for (const e of ledger) {
+      if (e.status !== "open") continue;
+      const rec = recs.find((r) => String(r.orderNo) === String(e.betNo) || (r.detailList || []).some((x) => String(x.betNo) === String(e.betNo)));
+      if (!rec) continue;
+      const x = (rec.detailList || [])[0] || {};
+      const br = Number(x.betResult);
+      if (!br || String(rec.orderStatus) === "0") continue;
+      e.status = "settled";
+      e.result = br;
+      e.settledAt = new Date().toISOString();
+      e.pnl = calcSettledPnl(e.amount, e.odds, br, x.backAmount ?? rec.backAmount);
+      changed = true;
+    }
+    if (changed) auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
+  } catch {}
+  return ledger;
+}
+
+function acquireLock() {
+  fs.mkdirSync(RT, { recursive: true });
+  try {
+    const st = fs.statSync(LOCK_FILE);
+    if (Date.now() - st.mtimeMs < LOCK_STALE_MS) return false;
+    fs.unlinkSync(LOCK_FILE);
+  } catch {}
+  try {
+    fs.writeFileSync(LOCK_FILE, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), { flag: "wx" });
+    return true;
+  } catch { return false; }
+}
+
+function releaseLock() {
+  try { fs.unlinkSync(LOCK_FILE); } catch {}
+}
+
+function parseCliArgs(argv) {
+  const getVal = (flag, dflt) => {
+    const idx = argv.indexOf(flag);
+    return idx >= 0 && argv[idx + 1] ? argv[idx + 1] : dflt;
+  };
+  return {
+    mode: String(getVal("--mode", "paper")).toLowerCase(),
+    hours: Number(getVal("--hours", "6")),
+    minEv: Number(getVal("--min-ev", "0.03")),
+    noWait: argv.includes("--no-wait"),
+  };
+}
+
+async function main() {
+  const opts = parseCliArgs(process.argv.slice(2));
+  if (!["paper", "shadow", "live"].includes(opts.mode)) {
+    throw new Error(`无效模式 --mode=${opts.mode}，仅支持 paper | shadow | live`);
+  }
+  if (!acquireLock()) {
+    console.log(JSON.stringify({ ok: false, skipped: "已有执行器实例在运行（防重入锁）" }));
+    process.exit(0);
+  }
+
+  try {
+    const risk = readJson(RISK_FILE, null);
+    const model = readJson(MODEL_FOOTBALL, null);
+    const killSwitchActive = fs.existsSync(KILL_SWITCH_FILE);
+    const cred = auth.load();
+
+    const ledgerPath = opts.mode === "live" ? LIVE_LEDGER_FILE : PAPER_LEDGER_FILE;
+    let ledger = readJson(ledgerPath, []);
+    if (!Array.isArray(ledger)) ledger = [];
+
+    let balance = Number(risk?.initialCapital ?? 100);
+    if (opts.mode === "live") {
+      ledger = await reconcileLiveLedger(cred, ledger);
+      balance = await fetchLiveBalance(cred);
+    }
+
+    const metrics = computeRiskMetrics(ledger);
+    const cb = checkCircuitBreakers({
+      mode: opts.mode,
+      killSwitchActive,
+      allowLiveEnv: process.env.ALLOW_LIVE_BET,
+      allowUnverifiedEnv: process.env.ALLOW_UNVERIFIED_MODEL,
+      model,
+      risk,
+      metrics,
+      balance,
+    });
+
+    if (!cb.ok) {
+      appendAudit("CIRCUIT_BREAK", { mode: opts.mode, reasons: cb.reasons, metrics: { ...metrics, seenMids: metrics.seenMids.size } });
+      console.log(JSON.stringify({ ok: false, mode: opts.mode, halted: true, reasons: cb.reasons }, null, 2));
+      process.exit(0);
+    }
+
+    // 扫描候选
+    const scanOut = cp.execFileSync(process.execPath, [path.join(__dirname, "ky_ev_scan.cjs"), String(opts.hours), String(opts.minEv)], {
+      timeout: 280000,
+      encoding: "utf8",
+    });
+    const rawCands = [];
+    for (const line of scanOut.split(/\r?\n/)) {
+      const s = line.trim();
+      if (!s.startsWith("{")) continue;
+      try { rawCands.push(JSON.parse(s)); } catch {}
+    }
+
+    const nowMs = Date.now();
+    const filtered = rawCands.filter((r) => {
+      if (!(r.ev >= opts.minEv * 100)) return false;
+      if (!(r.odds >= 1.50 && r.odds <= 3.00)) return false;
+      if (!Number.isFinite(r.line)) return false;
+      if (metrics.seenMids.has(String(r.mid))) return false;
+      const kMs = Date.parse(String(r.kickoff).replace(" ", "T") + ":00+08:00");
+      if (!Number.isFinite(kMs)) return false;
+      const remainMin = (kMs - nowMs) / 60000;
+      return remainMin >= 30 && remainMin <= 480;
+    });
+
+    const sized = sizeCandidates(filtered, {
+      bankroll: Number.isFinite(balance) ? balance : Number(risk?.initialCapital ?? 100),
+      risk,
+      metrics,
+    });
+
+    if (!sized.length) {
+      appendAudit("NO_SIGNAL", { mode: opts.mode, scanned: rawCands.length, filtered: filtered.length });
+      console.log(JSON.stringify({ ok: true, mode: opts.mode, action: "NO_SIGNAL", scanned: rawCands.length }, null, 2));
+      process.exit(0);
+    }
+
+    // SHADOW 模式：写信号并桌面提醒，不自动下单
+    if (opts.mode === "shadow") {
+      const lines = [
+        `# 自动下注影子信号（${bjStr()} 北京时间）`,
+        "",
+        ...sized.map((p) => `- \`${p.mid}\` ${p.league}｜${p.home} vs ${p.away}｜**${p.side}${p.rawLine || p.line}@${p.odds}**｜EV=+${p.ev}%｜建议注额=${p.stake}元`),
+        "",
+      ];
+      auth.atomicWrite(SHADOW_OUT, lines.join("\n"));
+      try { require("./ky_toast.cjs").toast("Odds-Lab 影子信号", `发现 ${sized.length} 笔 +EV 候选，请查看 AUTO_SIGNALS.md`); } catch {}
+      appendAudit("SHADOW_SIGNALS", { count: sized.length, picks: sized.map((x) => ({ mid: x.mid, ev: x.ev, stake: x.stake })) });
+      console.log(JSON.stringify({ ok: true, mode: "shadow", signals: sized.length, file: path.relative(ROOT, SHADOW_OUT) }, null, 2));
+      process.exit(0);
+    }
+
+    // PAPER / LIVE：对每个精选候选做 +30s 二次滑点复核后再落单
+    const executed = [];
+    for (const pick of sized) {
+      const slip = await confirmOddsSlippage(cred, pick, opts.noWait ? 0 : SLIPPAGE_WAIT_MS);
+      if (!slip.ok) {
+        appendAudit("SLIPPAGE_REJECT", { mode: opts.mode, mid: pick.mid, reason: slip.reason });
+        continue;
+      }
+
+      // 若模型已验证，同步跑五门禁硬校验
+      if (model && model.verified === true) {
+        const kMs = Date.parse(String(pick.kickoff).replace(" ", "T") + ":00+08:00");
+        const gate = evaluateSignalGate({
+          model,
+          candidate: {
+            kickoffMs: kMs,
+            predictMs: Date.now(),
+            modelProb: pick.pWin,
+            odds: pick.odds,
+            confirmOdds30s: slip.confirmOdds,
+            kyLine: pick.line,
+            jcLine: pick.line,
+          },
+          nowMs: Date.now(),
+          minEv: opts.minEv,
+        });
+        if (!gate.isSignal) {
+          appendAudit("GATE_REJECT", { mode: opts.mode, mid: pick.mid, reasons: gate.reasons });
+          continue;
+        }
+      }
+
+      if (opts.mode === "paper") {
+        const entry = {
+          betNo: `PAPER-${pick.mid}-${Date.now()}`,
+          at: new Date().toISOString(),
+          mid: String(pick.mid),
+          event: `${pick.home} vs ${pick.away}`,
+          league: pick.league,
+          market: "全场让球",
+          side: `${pick.side}${slip.rawLine || pick.line}`,
+          line: Number(pick.line),
+          odds: slip.confirmOdds,
+          amount: pick.stake,
+          kellyFrac: pick.kellyFrac,
+          evPct: pick.ev,
+          status: "open",
+          pnl: null,
+          result: null,
+          mode: "paper",
+        };
+        ledger.push(entry);
+        auth.atomicWrite(PAPER_LEDGER_FILE, JSON.stringify(ledger, null, 2));
+        appendAudit("PAPER_BET", entry);
+        executed.push(entry);
+        continue;
+      }
+
+      // LIVE 模式：单次调用 ky_bet_live.cjs（不重试）
+      const ot = pick.side === "主" ? "1" : "2";
+      const args = [path.join(__dirname, "ky_bet_live.cjs"), String(pick.mid), "4", ot, String(pick.stake), String(slip.confirmOdds), String(slip.rawLine || pick.line)];
+      let out;
+      try {
+        out = cp.execFileSync(process.execPath, args, { timeout: 120000, encoding: "utf8", env: process.env });
+      } catch (e) {
+        appendAudit("LIVE_BET_FAIL", { mid: pick.mid, error: String(e.stdout || e.message).slice(0, 240) });
+        continue;
+      }
+      let res = null;
+      try { res = JSON.parse(out); } catch {}
+      if (!res || !res.submitted) {
+        appendAudit("LIVE_BET_NOT_SUBMITTED", { mid: pick.mid, raw: String(out).slice(0, 200) });
+        continue;
+      }
+      const d = (res.receipt && res.receipt.orderDetailRespList && res.receipt.orderDetailRespList[0]) || {};
+      const entry = {
+        betNo: d.orderNo || null,
+        at: new Date().toISOString(),
+        mid: String(pick.mid),
+        event: `${pick.home} vs ${pick.away}`,
+        league: pick.league,
+        market: "全场让球",
+        side: d.playOptionName || `${pick.side}${slip.rawLine || pick.line}`,
+        line: Number(pick.line),
+        odds: Number(d.oddsValues || slip.confirmOdds),
+        amount: pick.stake,
+        kellyFrac: pick.kellyFrac,
+        evPct: pick.ev,
+        status: "open",
+        pnl: null,
+        result: null,
+        mode: "live",
+      };
+      ledger.push(entry);
+      auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
+      appendAudit("LIVE_BET_OK", entry);
+      executed.push(entry);
+    }
+
+    console.log(JSON.stringify({ ok: true, mode: opts.mode, executed: executed.length, orders: executed }, null, 2));
+  } finally {
+    releaseLock();
+  }
+}
+
+module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs };
+if (require.main === module) {
+  main().catch((e) => {
+    appendAudit("FATAL", { error: String(e.message).slice(0, 200) });
+    console.error("ERR " + e.message);
+    process.exit(1);
+  });
+}

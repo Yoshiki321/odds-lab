@@ -29,6 +29,7 @@ const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
 const { coverProb } = require("./ky_ev_scan.cjs");
 const { isAuthError } = require("./ky_snapshot_collector.cjs");
 const auth = require("./ky_api_auth.cjs");
+const autoExec = require("./ky_auto_executor.cjs");
 
 let passed = 0;
 function test(name, fn) {
@@ -377,6 +378,84 @@ test("不确定性收缩凯利与并发组合敞口等比缩放", () => {
   const scaled = scaleConcurrentStakes([0.08, 0.08, 0.08], 0.12);
   assert.ok(Math.abs(scaled.reduce((a, b) => a + b, 0) - 0.12) < 1e-6);
   assert.ok(Math.abs(scaled[0] - 0.04) < 1e-6);
+});
+
+
+// 21. Auto-executor risk metrics (consecutive losses ignoring push=0, Beijing daily stake)
+test("自动下注风控指标：连亏计数跳过走水、当日敞口与同场去重", () => {
+  const ledger = [
+    { mid: "m1", at: "2026-12-08T01:00:00Z", settledAt: "2026-12-08T03:00:00Z", amount: 10, status: "settled", pnl: 9 },
+    { mid: "m2", at: "2026-12-08T02:00:00Z", settledAt: "2026-12-08T04:00:00Z", amount: 10, status: "settled", pnl: -10 },
+    { mid: "m3", at: "2026-12-08T03:00:00Z", settledAt: "2026-12-08T05:00:00Z", amount: 10, status: "settled", pnl: 0 }, // 走水不打断连亏
+    { mid: "m4", at: "2026-12-08T04:00:00Z", settledAt: "2026-12-08T06:00:00Z", amount: 10, status: "settled", pnl: -10 },
+    { mid: "m5", at: "2026-12-08T05:00:00Z", amount: 10, status: "open", pnl: null },
+  ];
+  const m = autoExec.computeRiskMetrics(ledger, "2026-12-08");
+  assert.equal(m.consecutiveLosses, 2);
+  assert.equal(m.openRisk, 10);
+  assert.equal(m.dailyStake, 50);
+  assert.equal(m.dailyLoss, 11); // +9 - 10 + 0 - 10 = -11
+  assert.equal(m.seenMids.has("m5"), true);
+});
+
+// 22. Auto-executor circuit breakers (KILL_SWITCH, consecutiveLoss, LIVE double-lock vs PAPER)
+test("自动下注三态熔断器：物理开关、连亏止损与实盘双锁拦截", () => {
+  const risk = { singleMin: 10, singleMax: 50, maxConcurrentOpenRisk: 30, dailyMaxRisk: 100, experimentMaxLoss: 100 };
+  const okMetrics = { openRisk: 0, dailyStake: 0, dailyLoss: 0, realizedLoss: 0, consecutiveLosses: 0 };
+
+  // PAPER 模式默认放行
+  const pOk = autoExec.checkCircuitBreakers({ mode: "paper", killSwitchActive: false, risk, metrics: okMetrics, balance: 100 });
+  assert.equal(pOk.ok, true);
+
+  // 物理熔断开关拦截所有模式
+  const ks = autoExec.checkCircuitBreakers({ mode: "paper", killSwitchActive: true, risk, metrics: okMetrics, balance: 100 });
+  assert.equal(ks.ok, false);
+
+  // 连亏 3 笔触发熔断
+  const cl = autoExec.checkCircuitBreakers({ mode: "paper", killSwitchActive: false, risk, metrics: { ...okMetrics, consecutiveLosses: 3 }, balance: 100 });
+  assert.equal(cl.ok, false);
+
+  // LIVE 模式缺少 ALLOW_LIVE_BET 或未验证模型均被硬拦截
+  const liveNoEnv = autoExec.checkCircuitBreakers({
+    mode: "live", killSwitchActive: false, allowLiveEnv: "", model: { verified: true, oosBeatsBaseline: true },
+    risk, metrics: okMetrics, balance: 100,
+  });
+  assert.equal(liveNoEnv.ok, false);
+
+  const liveUnverified = autoExec.checkCircuitBreakers({
+    mode: "live", killSwitchActive: false, allowLiveEnv: "YES_I_CONFIRM", model: { verified: false, oosBeatsBaseline: false },
+    risk, metrics: okMetrics, balance: 100,
+  });
+  assert.equal(liveUnverified.ok, false);
+
+  const livePass = autoExec.checkCircuitBreakers({
+    mode: "live", killSwitchActive: false, allowLiveEnv: "YES_I_CONFIRM", model: { verified: true, oosBeatsBaseline: true },
+    risk, metrics: okMetrics, balance: 100,
+  });
+  assert.equal(livePass.ok, true);
+});
+
+// 23. Auto-executor shrunk-Kelly + concurrent exposure sizing
+test("自动下注注码分配：收缩凯利与剩余风控预算硬封顶", () => {
+  const risk = { singleMin: 10, singleMax: 50, maxConcurrentOpenRisk: 30, dailyMaxRisk: 100, experimentMaxLoss: 100 };
+  const metrics = { openRisk: 10, dailyStake: 10, realizedLoss: 0 };
+  const sized = autoExec.sizeCandidates(
+    [
+      { mid: "a", ev: 8.0, odds: 2.0 },
+      { mid: "b", ev: 7.0, odds: 1.95 },
+      { mid: "c", ev: 6.5, odds: 2.05 },
+    ],
+    { bankroll: 200, risk, metrics, maxBetsPerRun: 2 },
+  );
+  assert.ok(sized.length >= 1 && sized.length <= 2);
+  const totalStake = sized.reduce((s, x) => s + x.stake, 0);
+  assert.ok(totalStake <= 20, `总注额 ${totalStake} 超过剩余在途预算 20`);
+});
+
+// 24. Auto-executor static safety redline check
+test("自动下注编排器安全红线：禁止硬编码 ALLOW_LIVE_BET 绕过", () => {
+  const src = fs.readFileSync(path.join(__dirname, "ky_auto_executor.cjs"), "utf8");
+  assert.doesNotMatch(src, /ALLOW_LIVE_BET\s*:\s*["']YES_I_CONFIRM["']/);
 });
 
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);
