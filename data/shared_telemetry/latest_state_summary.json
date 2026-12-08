@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T03:06:18.198Z",
+  "generatedAt": "2026-12-08T10:18:02.596Z",
   "dateBJ": "2026-12-08",
   "source": "snapshots/_state.json",
   "heartbeat": {
@@ -9,7 +9,7 @@
     "clockOffsetMs": -1200
   },
   "authError": {
-    "at": "2026-11-27 16:33:06",
+    "at": "2026-12-08 11:20:00",
     "code": "0401013",
     "msg": "赛程接口连续失败: 接口错误 code=0401013 msg=账户信息已过期,请重新登录"
   },
