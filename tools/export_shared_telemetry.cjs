@@ -84,6 +84,30 @@ try {
   log("weekly_audit_failed " + String(e.stdout || e.message).slice(0, 120));
 }
 
+
+// ---------- 2.5 零泄漏宽表与 CLV 赛后归因报告 ----------
+try {
+  run(`python3 tools/build_training_dataset.py`);
+  const attrRep = path.join(EXP, "reports", `attribution_report_${today}.md`);
+  if (fs.existsSync(attrRep)) copy(attrRep, path.join(SHARED, `attribution_report_${today}.md`));
+  log("attribution_report built");
+} catch (e) {
+  log("attribution_report_skipped " + String(e.stdout || e.message).slice(0, 120));
+}
+const paperLedgerSrc = path.join(EXP, "virtual", "auto_paper_ledger.json");
+if (fs.existsSync(paperLedgerSrc)) {
+  try {
+    const rawPaper = JSON.parse(fs.readFileSync(paperLedgerSrc, "utf8"));
+    const cleanPaper = (Array.isArray(rawPaper) ? rawPaper : []).map((x) => ({
+      at: x.at, mid: x.mid, event: x.event, league: x.league, market: x.market,
+      side: x.side, line: x.line, odds: x.odds, amount: x.amount, kellyFrac: x.kellyFrac,
+      evPct: x.evPct, status: x.status, pnl: x.pnl, result: x.result, mode: x.mode,
+      decisionExplain: x.decisionExplain || null,
+    }));
+    fs.writeFileSync(path.join(SHARED, "auto_paper_ledger.json"), JSON.stringify(cleanPaper, null, 2), "utf8");
+  } catch {}
+}
+
 // ---------- 3. 复制当日 inplay / sweep / simulation ----------
 const inplaySrc = path.join(EXP, "inplay");
 const sweepSrc = path.join(EXP, "sweep");

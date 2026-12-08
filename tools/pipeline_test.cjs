@@ -458,4 +458,14 @@ test("自动下注编排器安全红线：禁止硬编码 ALLOW_LIVE_BET 绕过"
   assert.doesNotMatch(src, /ALLOW_LIVE_BET\s*:\s*["']YES_I_CONFIRM["']/);
 });
 
+
+// 25. Decision explain snapshot generation
+test("自动下注决策可解释快照 decisionExplain 结构完整", () => {
+  const ex = autoExec.buildDecisionExplain({ pH: 0.48, pD: 0.27, pA: 0.25, lh: 1.65, la: 1.05, usedOu: true, fitErr: 0.004, pWin: 0.56, pPush: 0.12, ev: 5.2, kellyFrac: 0.015, odds: 1.98 }, 1.96);
+  assert.equal(ex.dcLambdas.usedOu, true);
+  assert.equal(ex.slippageDelta, -0.02);
+  assert.ok(Math.abs(ex.modelProb.pLose - 0.32) < 1e-6);
+  assert.ok(ex.rationale.includes("+OU"));
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

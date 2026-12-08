@@ -62,6 +62,24 @@ function appendAudit(event, payload = {}) {
   return rec;
 }
 
+/** 构造可解释决策快照（记录为什么下这一单，供赛后 CLV 归因分析） */
+function buildDecisionExplain(pick, confirmOdds) {
+  const slipDelta = Number.isFinite(confirmOdds) ? +(confirmOdds - Number(pick.odds)).toFixed(4) : 0;
+  return {
+    pMkt1x2: { h: pick.pH ?? null, d: pick.pD ?? null, a: pick.pA ?? null },
+    dcLambdas: { lh: pick.lh ?? null, la: pick.la ?? null, usedOu: !!pick.usedOu, fitErr: pick.fitErr ?? null },
+    modelProb: {
+      pWin: pick.pWin ?? null,
+      pPush: pick.pPush ?? null,
+      pLose: Number.isFinite(pick.pWin) && Number.isFinite(pick.pPush) ? +(Math.max(0, 1 - pick.pWin - pick.pPush)).toFixed(4) : null,
+    },
+    evPct: pick.ev ?? null,
+    kellyFrac: pick.kellyFrac ?? null,
+    slippageDelta: slipDelta,
+    rationale: `联合1X2${pick.usedOu ? "+OU" : ""} Dixon-Coles推导覆盖率=${pick.pWin ?? "?"}，预期EV=+${pick.ev ?? "?"}%，+30s滑点差=${slipDelta}`,
+  };
+}
+
 /** 纯函数：基于账本计算连亏次数、当日盈亏、当日已投、在途敞口与累计亏损 */
 function computeRiskMetrics(ledger, todayBJ = bjDate()) {
   const rows = Array.isArray(ledger) ? ledger : [];
@@ -467,6 +485,7 @@ async function main() {
           pnl: null,
           result: null,
           mode: "paper",
+          decisionExplain: buildDecisionExplain(pick, slip.confirmOdds),
         };
         ledger.push(entry);
         auth.atomicWrite(PAPER_LEDGER_FILE, JSON.stringify(ledger, null, 2));
@@ -509,6 +528,7 @@ async function main() {
         pnl: null,
         result: null,
         mode: "live",
+        decisionExplain: buildDecisionExplain(pick, slip.confirmOdds),
       };
       ledger.push(entry);
       auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
@@ -522,7 +542,7 @@ async function main() {
   }
 }
 
-module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs };
+module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs, buildDecisionExplain };
 if (require.main === module) {
   main().catch((e) => {
     appendAudit("FATAL", { error: String(e.message).slice(0, 200) });
