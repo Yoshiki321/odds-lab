@@ -27,14 +27,17 @@
 | 全场独赢 | `1`（部分场次 `37`） | `ot`: `1` 主 / `X` 平 / `2` 客 |
 | 全场大小 | `2` | `ol[0]` 大 / `ol[1]` 小，`hl.hv` 为盘口线 |
 | 全场让球 | `4` | `ot`: `1` 主 / `2` 客，`hl.hv` 为盘口线 |
-| 上半场独赢 / 大小 / 让球 | `17` / `18` / `19` | 半场盘口 |
+| 上半场独赢 / 大小 / 让球 | `17` / `18` / `19` | 足球半场盘口 |
+| **NBA / 篮球独赢** | `37` | `csid=2`，两项胜负（无平局） |
+| **NBA / 篮球大小分** | `38` | `csid=2`，全场总分大小 |
+| **NBA / 篮球让分** | `39` | `csid=2`，全场让分盘（支持正态分差连续性修正） |
 
 - 支持单关、串关（`seriesOrders[].orderDetailList[]`）、预约单（PreBet）、提前兑现（Cash Out）
 - **滚球 LIVE**：当前阶段**仅允许虚拟单**（`tools/ky_virtual_live.cjs`），不走实单
 - **核心下单参数**：`acceptOdds=1`（仅接受更好或不变赔率，拒绝更差赔率）、`marketTypeFinally: "EU"`、接口赔率 `ov` 为实际赔率 `× 100000`
 
 ### 4. 执行体系与账本隔离
-- **三态自动化编排器**：`tools/ky_auto_executor.cjs`
+- **三态自动化编排器**：`tools/ky_auto_executor.cjs`（支持 `--sport football|nba|all`，NBA 扫盘走 `tools/ky_nba_scan.cjs`，NBA 残差验证走 `tools/train_nba_model.py` → `model/basketball_verified.json`）
   - `paper`（默认）：零资金风险全自动跑闭环，记录 `decisionExplain` 到 `data/experiment_survival_100/virtual/auto_paper_ledger.json`
   - `shadow`：输出信号至 `snapshots/AUTO_SIGNALS.md` 并弹桌面 Toast，待人工确认
   - `live`：需四把硬锁全过（无 `runtime/KILL_SWITCH` + `ALLOW_LIVE_BET=YES_I_CONFIRM` + 模型 `verified=true` + 风控四算与连亏/日亏熔断全通过 + `+30s` 滑点复核）才单次调用 `tools/ky_bet_live.cjs`，不重试

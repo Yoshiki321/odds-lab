@@ -38,6 +38,7 @@ const RISK_FILE = path.join(EXP, "risk_config.json");
 const LIVE_LEDGER_FILE = path.join(EXP, "ledger_user_orders.json");
 const PAPER_LEDGER_FILE = path.join(EXP, "virtual", "auto_paper_ledger.json");
 const MODEL_FOOTBALL = path.join(EXP, "model", "football_residual_v1.json");
+const MODEL_BASKETBALL = path.join(EXP, "model", "basketball_verified.json");
 const KILL_SWITCH_FILE = path.join(RT, "KILL_SWITCH");
 const LOCK_FILE = path.join(RT, "auto_executor.lock");
 const AUDIT_LOG = path.join(RT, "auto_executor.jsonl");
@@ -65,7 +66,26 @@ function appendAudit(event, payload = {}) {
 /** 构造可解释决策快照（记录为什么下这一单，供赛后 CLV 归因分析） */
 function buildDecisionExplain(pick, confirmOdds) {
   const slipDelta = Number.isFinite(confirmOdds) ? +(confirmOdds - Number(pick.odds)).toFixed(4) : 0;
+  const isNba = pick.sport === "nba";
+  if (isNba) {
+    return {
+      sport: "nba",
+      pHomeMl: pick.pHomeMl ?? null,
+      muSpread: pick.muSpread ?? null,
+      totalLine: pick.totalLine ?? null,
+      modelProb: {
+        pWin: pick.pWin ?? null,
+        pPush: pick.pPush ?? null,
+        pLose: Number.isFinite(pick.pWin) && Number.isFinite(pick.pPush) ? +(Math.max(0, 1 - pick.pWin - pick.pPush)).toFixed(4) : null,
+      },
+      evPct: pick.ev ?? null,
+      kellyFrac: pick.kellyFrac ?? null,
+      slippageDelta: slipDelta,
+      rationale: `NBA独赢去水反推分差μ=${pick.muSpread ?? "?"}，让分覆盖率=${pick.pWin ?? "?"}，预期EV=+${pick.ev ?? "?"}%，+30s滑点差=${slipDelta}`,
+    };
+  }
   return {
+    sport: "football",
     pMkt1x2: { h: pick.pH ?? null, d: pick.pD ?? null, a: pick.pA ?? null },
     dcLambdas: { lh: pick.lh ?? null, la: pick.la ?? null, usedOu: !!pick.usedOu, fitErr: pick.fitErr ?? null },
     modelProb: {
@@ -263,7 +283,8 @@ async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS) {
     const m = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
     if (!m) return { ok: false, reason: "复核时场次不存在或已封盘" };
     const groups = ((m.playData && m.playData.length ? m.playData : m.hpsData) || []).flatMap((x) => x.hps || []);
-    const g = groups.find((x) => String(x.hpid) === "4");
+    const wantedHpid = pick.sport === "nba" ? "39" : "4";
+    const g = groups.find((x) => String(x.hpid) === wantedHpid);
     if (!g || !g.hl || !Array.isArray(g.hl.ol) || g.hl.ol.length < 2) return { ok: false, reason: "复核时亚盘已挂起" };
     const ot = pick.side === "主" ? "1" : "2";
     const opt = g.hl.ol.find((x) => String(x.ot) === ot);
@@ -334,6 +355,7 @@ function parseCliArgs(argv) {
   };
   return {
     mode: String(getVal("--mode", "paper")).toLowerCase(),
+    sport: String(getVal("--sport", "football")).toLowerCase(),
     hours: Number(getVal("--hours", "6")),
     minEv: Number(getVal("--min-ev", "0.03")),
     noWait: argv.includes("--no-wait"),
@@ -345,6 +367,9 @@ async function main() {
   if (!["paper", "shadow", "live"].includes(opts.mode)) {
     throw new Error(`无效模式 --mode=${opts.mode}，仅支持 paper | shadow | live`);
   }
+  if (!["football", "nba", "all"].includes(opts.sport)) {
+    throw new Error(`无效体育项目 --sport=${opts.sport}，仅支持 football | nba | all`);
+  }
   if (!acquireLock()) {
     console.log(JSON.stringify({ ok: false, skipped: "已有执行器实例在运行（防重入锁）" }));
     process.exit(0);
@@ -352,7 +377,9 @@ async function main() {
 
   try {
     const risk = readJson(RISK_FILE, null);
-    const model = readJson(MODEL_FOOTBALL, null);
+    const modelFootball = readJson(MODEL_FOOTBALL, null);
+    const modelNba = readJson(MODEL_BASKETBALL, null);
+    const model = opts.sport === "nba" ? modelNba : modelFootball;
     const killSwitchActive = fs.existsSync(KILL_SWITCH_FILE);
     const cred = auth.load();
 
@@ -384,17 +411,25 @@ async function main() {
       process.exit(0);
     }
 
-    // 扫描候选
-    const scanOut = cp.execFileSync(process.execPath, [path.join(__dirname, "ky_ev_scan.cjs"), String(opts.hours), String(opts.minEv)], {
-      timeout: 280000,
-      encoding: "utf8",
-    });
+    // 扫描候选（支持 football | nba | all）
     const rawCands = [];
-    for (const line of scanOut.split(/\r?\n/)) {
-      const s = line.trim();
-      if (!s.startsWith("{")) continue;
-      try { rawCands.push(JSON.parse(s)); } catch {}
-    }
+    const runScanner = (scriptName, sportTag) => {
+      try {
+        const scanOut = cp.execFileSync(process.execPath, [path.join(__dirname, scriptName), String(opts.hours), String(opts.minEv)], {
+          timeout: 280000,
+          encoding: "utf8",
+        });
+        for (const line of scanOut.split(/\r?\n/)) {
+          const s = line.trim();
+          if (!s.startsWith("{")) continue;
+          try { rawCands.push({ sport: sportTag, ...JSON.parse(s) }); } catch {}
+        }
+      } catch (e) {
+        appendAudit("SCAN_WARN", { sport: sportTag, error: String(e.message).slice(0, 140) });
+      }
+    };
+    if (opts.sport === "football" || opts.sport === "all") runScanner("ky_ev_scan.cjs", "football");
+    if (opts.sport === "nba" || opts.sport === "all") runScanner("ky_nba_scan.cjs", "nba");
 
     const nowMs = Date.now();
     const filtered = rawCands.filter((r) => {
@@ -444,11 +479,19 @@ async function main() {
         continue;
       }
 
-      // 若模型已验证，同步跑五门禁硬校验
-      if (model && model.verified === true) {
+      // 按场次所属体育项目分别取对应验证模型（防止 --sport all 时足球已验证却放行未验证的 NBA 实单）
+      const pickModel = pick.sport === "nba" ? modelNba : modelFootball;
+      if (opts.mode === "live") {
+        const pickVerified = !!(pickModel && pickModel.verified === true && pickModel.oosBeatsBaseline === true);
+        if (!pickVerified && process.env.ALLOW_UNVERIFIED_MODEL !== "YES_I_UNDERSTAND") {
+          appendAudit("SPORT_MODEL_UNVERIFIED", { sport: pick.sport || "football", mid: pick.mid });
+          continue;
+        }
+      }
+      if (pickModel && pickModel.verified === true) {
         const kMs = Date.parse(String(pick.kickoff).replace(" ", "T") + ":00+08:00");
         const gate = evaluateSignalGate({
-          model,
+          model: pickModel,
           candidate: {
             kickoffMs: kMs,
             predictMs: Date.now(),
@@ -474,7 +517,8 @@ async function main() {
           mid: String(pick.mid),
           event: `${pick.home} vs ${pick.away}`,
           league: pick.league,
-          market: "全场让球",
+          sport: pick.sport || "football",
+          market: pick.sport === "nba" ? "NBA让分" : "全场让球",
           side: `${pick.side}${slip.rawLine || pick.line}`,
           line: Number(pick.line),
           odds: slip.confirmOdds,
@@ -496,7 +540,8 @@ async function main() {
 
       // LIVE 模式：单次调用 ky_bet_live.cjs（不重试）
       const ot = pick.side === "主" ? "1" : "2";
-      const args = [path.join(__dirname, "ky_bet_live.cjs"), String(pick.mid), "4", ot, String(pick.stake), String(slip.confirmOdds), String(slip.rawLine || pick.line)];
+      const hpidArg = pick.sport === "nba" ? "39" : "4";
+      const args = [path.join(__dirname, "ky_bet_live.cjs"), String(pick.mid), hpidArg, ot, String(pick.stake), String(slip.confirmOdds), String(slip.rawLine || pick.line)];
       let out;
       try {
         out = cp.execFileSync(process.execPath, args, { timeout: 120000, encoding: "utf8", env: process.env });
@@ -517,7 +562,8 @@ async function main() {
         mid: String(pick.mid),
         event: `${pick.home} vs ${pick.away}`,
         league: pick.league,
-        market: "全场让球",
+        sport: pick.sport || "football",
+        market: pick.sport === "nba" ? "NBA让分" : "全场让球",
         side: d.playOptionName || `${pick.side}${slip.rawLine || pick.line}`,
         line: Number(pick.line),
         odds: Number(d.oddsValues || slip.confirmOdds),

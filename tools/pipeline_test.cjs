@@ -21,7 +21,13 @@ const {
   dc1x2FromMatrix,
   dcTotalProbs,
   fitDixonColesJoint,
+  normalCdf,
+  normalInvCdf,
+  nbaMuFromMoneyline,
+  nbaSpreadProbs,
+  nbaTotalProbs,
 } = require("./pricing.cjs");
+const nbaScan = require("./ky_nba_scan.cjs");
 const { alignMatch, teamMatch, buildCanonicalId } = require("./match_crosswalk.cjs");
 const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
 const { parseKaiyunLine, computeClvPairs, renderAuditMarkdown } = require("./weekly_audit.cjs");
@@ -466,6 +472,51 @@ test("自动下注决策可解释快照 decisionExplain 结构完整", () => {
   assert.equal(ex.slippageDelta, -0.02);
   assert.ok(Math.abs(ex.modelProb.pLose - 0.32) < 1e-6);
   assert.ok(ex.rationale.includes("+OU"));
+});
+
+
+// 26. NBA Normal CDF/InvCDF & Spread continuity correction
+test("NBA正态分差定价：逆分布精确往返与整数盘走水连续性修正", () => {
+  const z = normalInvCdf(0.75);
+  assert.ok(Math.abs(normalCdf(z) - 0.75) < 1e-6);
+  const mu = nbaMuFromMoneyline(0.70, 12.5);
+  assert.ok(mu > 6.0 && mu < 7.2, `期望 μ≈6.55，实际 ${mu}`);
+  const intSp = nbaSpreadProbs(mu, -6, 12.5);
+  const halfSp = nbaSpreadProbs(mu, -6.5, 12.5);
+  assert.ok(intSp.pPush > 0.02, "整数让分盘 -6 必须有正走水概率");
+  assert.equal(halfSp.pPush, 0, "半分让分盘 -6.5 走水概率必为 0");
+  assert.ok(Math.abs(intSp.pWin + intSp.pPush + intSp.pLose - 1) < 1e-6);
+});
+
+// 27. NBA Total points probs
+test("NBA大小分正态定价：整数总分走水与半分零走水", () => {
+  const intTot = nbaTotalProbs(220, 220, 18.5);
+  const halfTot = nbaTotalProbs(220, 220.5, 18.5);
+  assert.ok(intTot.pPush > 0.01 && Math.abs(intTot.pWin - intTot.pLose) < 1e-6);
+  assert.equal(halfTot.pPush, 0);
+});
+
+// 28. NBA scan spread EV & ESPN injury scoring
+test("NBA扫盘EV核算与ESPN伤停加权打分", () => {
+  const ev = nbaScan.evaluateNbaSpread(1.45, 2.85, -6.5, 1.95, 1.91, 12.5);
+  assert.ok(ev && ev.mu > 4 && ev.home.ev !== null && ev.away.ev !== null);
+  const injScore = nbaScan.scoreTeamInjury([
+    { name: "Player A", status: "Out" },
+    { name: "Player B", status: "Doubtful" },
+    { name: "Player C", status: "Questionable" },
+  ]);
+  assert.equal(injScore, 2.0);
+});
+
+// 29. Auto-executor NBA CLI parsing & decisionExplain
+test("自动下注编排器 NBA 模式参数解析与决策解释快照", () => {
+  const cli = autoExec.parseCliArgs(["--mode", "paper", "--sport", "nba", "--hours", "12"]);
+  assert.equal(cli.mode, "paper");
+  assert.equal(cli.sport, "nba");
+  assert.equal(cli.hours, 12);
+  const ex = autoExec.buildDecisionExplain({ sport: "nba", pHomeMl: 0.68, muSpread: 5.85, totalLine: 224.5, pWin: 0.54, pPush: 0, ev: 4.1, kellyFrac: 0.012, odds: 1.94 }, 1.93);
+  assert.equal(ex.sport, "nba");
+  assert.ok(ex.rationale.includes("NBA独赢去水反推分差"));
 });
 
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

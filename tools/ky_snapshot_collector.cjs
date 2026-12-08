@@ -87,10 +87,12 @@ async function fetchMatches() {
       const obj = unwrap(txt);
       const leagues = new Map((obj.tids_obj || []).map((x) => [String(x.tid), x.tn]));
       const isVirtualLeague = (lg) => /PANDA|EAFC|VS-|2K|电子|虚拟/i.test(lg || "");
+      const isNbaLeague = (lg) => /NBA|美职篮|美国职业篮球/i.test(lg || "");
       const matches = (obj.matchsList || [])
-        .filter((m) => String(m.csid) === "1")
+        .filter((m) => String(m.csid) === "1" || (String(m.csid) === "2" && isNbaLeague(leagues.get(String(m.tid)) || m.tnjc)))
         .map((m) => ({
-          mid: String(m.mid), league: leagues.get(String(m.tid)) || "?",
+          mid: String(m.mid), sport: String(m.csid) === "2" ? "nba" : "football",
+          league: leagues.get(String(m.tid)) || m.tnjc || "?",
           home: m.mhn, away: m.man, kickoffMs: Number(m.mgt),
         }))
         .filter((m) => Number.isFinite(m.kickoffMs) && !isVirtualLeague(m.league));
@@ -129,17 +131,22 @@ async function collectOne(c, m, windowLabel, nowMs) {
       if (!mm) { reason = "响应无该场"; }
       else {
         const groups = ((mm.playData && mm.playData.length ? mm.playData : mm.hpsData) || []).flatMap((x) => x.hps || []);
-        const g = groups.find((x) => String(x.hpid) === "1" || String(x.hpid) === "37");
+        const isNba = m.sport === "nba";
+        const g = groups.find((x) => String(x.hpid) === (isNba ? "37" : "1") || String(x.hpid) === "37");
         const opts = (g && g.hl && g.hl.ol) || [];
         const get = (ot) => { const o = opts.find((x) => String(x.ot) === ot); return o ? Number(o.ov) / 100000 : null; };
         const h = get("1"), d = get("X"), a = get("2");
-        const gAh = groups.find((x) => String(x.hpid) === "4");
+        const gAh = groups.find((x) => String(x.hpid) === (isNba ? "39" : "4"));
         const ahOpts = (gAh && gAh.hl && gAh.hl.ol) || [];
         const ah = ahOpts.length >= 2 ? { line: gAh.hl.hv || "", h: Number(ahOpts[0].ov) / 100000, a: Number(ahOpts[1].ov) / 100000 } : null;
-        const gOu = groups.find((x) => String(x.hpid) === "2");
+        const gOu = groups.find((x) => String(x.hpid) === (isNba ? "38" : "2"));
         const ouOpts = (gOu && gOu.hl && gOu.hl.ol) || [];
         const ou = ouOpts.length >= 2 ? { line: gOu.hl.hv || "", over: Number(ouOpts[0].ov) / 100000, under: Number(ouOpts[1].ov) / 100000 } : null;
-        if (h && d && a && h > 1 && d > 1 && a > 1) { odds = { h, d, a, ah, ou }; ok = true; } else reason = "独赢三项缺失";
+        if (isNba) {
+          if (h && a && h > 1 && a > 1) { odds = { sport: "nba", ml: { h, a }, ah, ou }; ok = true; } else reason = "NBA独赢两项缺失";
+        } else {
+          if (h && d && a && h > 1 && d > 1 && a > 1) { odds = { sport: "football", h, d, a, ah, ou }; ok = true; } else reason = "独赢三项缺失";
+        }
       }
     }
     hash = crypto.createHash("sha256").update(rawText).digest("hex");

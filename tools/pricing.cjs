@@ -327,6 +327,79 @@ function fitDixonColesJoint(fair1x2, ouTarget = null, rho = -0.10) {
   };
 }
 
+
+// ============================================================
+// NBA / 篮球正态分差与总分定价内核（连续性修正 ±0.5 精确走水）
+// ============================================================
+function erfApprox(x) {
+  const sign = x < 0 ? -1 : 1;
+  const ax = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * ax);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-ax * ax);
+  return sign * y;
+}
+
+function normalCdf(x) {
+  return 0.5 * (1 + erfApprox(x / Math.SQRT2));
+}
+
+/** Acklam 近似求标准正态逆分布函数 Φ⁻¹(p)，精度 < 1e-9 */
+function normalInvCdf(p) {
+  if (!Number.isFinite(p) || p <= 0 || p >= 1) return null;
+  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239e0];
+  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838e0, -2.549732539343734e0, 4.374664141464968e0, 2.938163982698783e0];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996e0, 3.754408661907416e0];
+  const pLow = 0.02425, pHigh = 1 - pLow;
+  let q, r;
+  if (p < pLow) {
+    q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  if (p <= pHigh) {
+    q = p - 0.5; r = q * q;
+    return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  q = Math.sqrt(-2 * Math.log(1 - p));
+  return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+}
+
+/** 由去水主队胜负概率反推 NBA 市场隐含分差均值 μ（默认 σ = 12.5 分） */
+function nbaMuFromMoneyline(pHome, sigma = 12.5) {
+  const z = normalInvCdf(pHome);
+  if (z === null || !Number.isFinite(sigma) || sigma <= 0) return null;
+  return +(z * sigma).toFixed(4);
+}
+
+/** NBA 让分盘主队视角精确三态概率（整数盘用 ±0.5 连续性修正计算走水概率） */
+function nbaSpreadProbs(mu, line, sigma = 12.5) {
+  if (!Number.isFinite(mu) || !Number.isFinite(line) || !Number.isFinite(sigma) || sigma <= 0) return null;
+  const threshold = -line; // 主队赢盘需 (Score_H - Score_A) > -line
+  if (Math.abs(threshold - Math.round(threshold)) < 1e-6) {
+    const k = Math.round(threshold);
+    const pWin = 1 - normalCdf((k + 0.5 - mu) / sigma);
+    const pLose = normalCdf((k - 0.5 - mu) / sigma);
+    const pPush = Math.max(0, 1 - pWin - pLose);
+    return { pWin, pPush, pLose };
+  }
+  const pWin = 1 - normalCdf((threshold - mu) / sigma);
+  return { pWin, pPush: 0, pLose: 1 - pWin };
+}
+
+/** NBA 大小分大球视角精确三态概率（默认总分标准差 σ = 18.5 分） */
+function nbaTotalProbs(muTotal, line, sigma = 18.5) {
+  if (!Number.isFinite(muTotal) || !Number.isFinite(line) || !Number.isFinite(sigma) || sigma <= 0) return null;
+  if (Math.abs(line - Math.round(line)) < 1e-6) {
+    const k = Math.round(line);
+    const pWin = 1 - normalCdf((k + 0.5 - muTotal) / sigma);
+    const pLose = normalCdf((k - 0.5 - muTotal) / sigma);
+    const pPush = Math.max(0, 1 - pWin - pLose);
+    return { pWin, pPush, pLose };
+  }
+  const pWin = 1 - normalCdf((line - muTotal) / sigma);
+  return { pWin, pPush: 0, pLose: 1 - pWin };
+}
+
 module.exports = {
   devigProportional,
   devigPower,
@@ -344,4 +417,9 @@ module.exports = {
   dcHandicapProbs,
   dcTotalProbs,
   fitDixonColesJoint,
+  normalCdf,
+  normalInvCdf,
+  nbaMuFromMoneyline,
+  nbaSpreadProbs,
+  nbaTotalProbs,
 };

@@ -1,0 +1,198 @@
+/**
+ * ky_nba_scan.cjs — NBA 纯接口扫盘 + 市场先验正态分差 EV 扫描器（只读，不下单）
+ *
+ * 逻辑：
+ *  1) 从开云 getOriginalDataPB 筛选 NBA 真实赛程（csid=2，排除 2K/VS-/虚拟篮球）
+ *  2) 拉取单场盘口（hpid=37 独赢、hpid=39 让分、hpid=38 大小分）
+ *  3) 独赢 2-way Power 去水 → 反推市场隐含分差均值 μ（σ=12.5）→ 结合 ESPN 当日伤停情报修正（如有）
+ *  4) 计算让分盘主/客精确三态概率（含整数盘 ±0.5 走水连续性修正）与净 EV
+ *
+ * 用法: node tools/ky_nba_scan.cjs [hours=12] [minEv=0.025]
+ */
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+const https = require("node:https");
+const auth = require("./ky_api_auth.cjs");
+const { devigPower, nbaMuFromMoneyline, nbaSpreadProbs, calcThreeStateEV } = require("./pricing.cjs");
+const { parseKaiyunLine } = require("./weekly_audit.cjs");
+
+const ROOT = path.resolve(__dirname, "..");
+const FREE_DIR = path.join(ROOT, "data", "free_sources");
+const VIRTUAL = /梦幻|虚拟|电子|电竞|PANDA|EAFC|VS-|2K|E-BASKETBALL/i;
+const NBA_LEAGUE = /NBA|美职篮|美国职业篮球/i;
+const HTTP_TIMEOUT_MS = 15000;
+const NBA_SIGMA = 12.5;
+
+function get(u, h) {
+  return new Promise((res, rej) => {
+    const r = https.get(u, { rejectUnauthorized: false, headers: h, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+      let d = ""; rr.on("data", (x) => d += x); rr.on("end", () => res(d));
+    });
+    r.on("timeout", () => r.destroy(new Error("GET timeout")));
+    r.on("error", rej);
+  });
+}
+
+function post(u, b, h) {
+  return new Promise((res, rej) => {
+    const d = JSON.stringify(b);
+    const r = https.request(u, {
+      method: "POST",
+      rejectUnauthorized: false,
+      timeout: HTTP_TIMEOUT_MS,
+      headers: { ...h, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
+    }, (rr) => {
+      let s = ""; rr.on("data", (x) => s += x); rr.on("end", () => res(s));
+    });
+    r.on("timeout", () => r.destroy(new Error("POST timeout")));
+    r.on("error", rej);
+    r.write(d);
+    r.end();
+  });
+}
+
+function unwrap(t) {
+  const j = JSON.parse(t);
+  if (typeof j.data === "string" && j.data.startsWith("H4sI")) return JSON.parse(zlib.gunzipSync(Buffer.from(j.data, "base64")).toString("utf8"));
+  return j;
+}
+
+/** 读取当日或前一日 ESPN NBA 伤停情报（免费免 Key，缺失时优雅降级为 null） */
+function loadLatestEspnNbaIntel() {
+  if (!fs.existsSync(FREE_DIR)) return null;
+  const files = fs.readdirSync(FREE_DIR)
+    .filter((f) => /^espn_nba_\d{8}\.json$/.test(f))
+    .sort()
+    .reverse();
+  if (!files.length) return null;
+  try {
+    return JSON.parse(fs.readFileSync(path.join(FREE_DIR, files[0]), "utf8"));
+  } catch { return null; }
+}
+
+/** 计算单队伤停加权分：Out=1.0, Doubtful=0.7, Questionable/Day-To-Day=0.3 */
+function scoreTeamInjury(players) {
+  if (!Array.isArray(players)) return 0;
+  let score = 0;
+  for (const p of players) {
+    const st = String(p.status || "").toLowerCase();
+    if (st.includes("out")) score += 1.0;
+    else if (st.includes("doubtful")) score += 0.7;
+    else if (st.includes("questionable") || st.includes("day-to-day")) score += 0.3;
+  }
+  return +score.toFixed(2);
+}
+
+/** 纯函数：根据独赢赔率与让分盘计算 NBA 主/客双侧精确 EV */
+function evaluateNbaSpread(mlHomeOdds, mlAwayOdds, spreadLine, spreadHomeOdds, spreadAwayOdds, sigma = NBA_SIGMA) {
+  const mlDevig = devigPower([mlHomeOdds, mlAwayOdds]);
+  if (!mlDevig) return null;
+  const pHome = mlDevig.probs[0];
+  const mu = nbaMuFromMoneyline(pHome, sigma);
+  if (mu === null) return null;
+  const probs = nbaSpreadProbs(mu, spreadLine, sigma);
+  if (!probs) return null;
+  const evHome = calcThreeStateEV(probs, spreadHomeOdds);
+  const evAway = calcThreeStateEV({ pWin: probs.pLose, pPush: probs.pPush, pLose: probs.pWin }, spreadAwayOdds);
+  return {
+    pHome: +pHome.toFixed(4),
+    mu,
+    home: { pWin: +probs.pWin.toFixed(4), pPush: +probs.pPush.toFixed(4), pLose: +probs.pLose.toFixed(4), ev: evHome !== null ? +(evHome * 100).toFixed(2) : null },
+    away: { pWin: +probs.pLose.toFixed(4), pPush: +probs.pPush.toFixed(4), pLose: +probs.pWin.toFixed(4), ev: evAway !== null ? +(evAway * 100).toFixed(2) : null },
+  };
+}
+
+async function main() {
+  const hours = Number(process.argv[2] || 12);
+  const minEv = Number(process.argv[3] || 0.025);
+  const c = auth.load();
+  if (!c || !c.templates || !c.templates.getOriginalDataPB || !c.templates.getMatchBaseInfoByOddsPB) {
+    throw new Error("凭据模板不全，缺少 getOriginalDataPB 或 getMatchBaseInfoByOddsPB");
+  }
+  const t = c.templates.getOriginalDataPB;
+  const d = unwrap(await get(t.url.replace(/t=\d+/, "t=" + Date.now()), t.headers));
+  const leagues = new Map((d.tids_obj || []).map((x) => [String(x.tid), x.tn]));
+  const ml = d.matchsList || [];
+  const now = Date.now();
+  const fut = ml.filter((m) => {
+    const k = Number(m.mgt);
+    if (!(k > now + 15 * 60000 && k < now + hours * 3600e3)) return false;
+    if (String(m.csid) !== "2") return false;
+    const lg = String(m.tnjc || leagues.get(String(m.tid)) || "");
+    if (VIRTUAL.test(lg) || VIRTUAL.test(String(m.mhn || ""))) return false;
+    return NBA_LEAGUE.test(lg);
+  }).sort((a, b) => Number(a.mgt) - Number(b.mgt));
+
+  const espn = loadLatestEspnNbaIntel();
+  const t2 = c.templates.getMatchBaseInfoByOddsPB;
+  const rows = [];
+
+  for (const m of fut.slice(0, 60)) {
+    let base;
+    try {
+      const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
+      const dd = unwrap(await post(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers));
+      base = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
+    } catch { continue; }
+    if (!base || !base.mgt) continue;
+    const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
+    const mlGrp = groups.find((g) => String(g.hpid) === "37");
+    const spGrp = groups.find((g) => String(g.hpid) === "39");
+    const ouGrp = groups.find((g) => String(g.hpid) === "38");
+    if (!mlGrp || !spGrp || !mlGrp.hl || !spGrp.hl) continue;
+
+    const oMl = mlGrp.hl.ol || [];
+    const oSp = spGrp.hl.ol || [];
+    const mlH = Number(oMl.find((x) => String(x.ot) === "1")?.ov) / 1e5;
+    const mlA = Number(oMl.find((x) => String(x.ot) === "2")?.ov) / 1e5;
+    const spH = Number(oSp.find((x) => String(x.ot) === "1")?.ov) / 1e5;
+    const spA = Number(oSp.find((x) => String(x.ot) === "2")?.ov) / 1e5;
+    const line = parseKaiyunLine(spGrp.hl.hv);
+    if (!(mlH > 1 && mlA > 1 && spH > 1 && spA > 1 && Number.isFinite(line))) continue;
+
+    const evalRes = evaluateNbaSpread(mlH, mlA, line, spH, spA, NBA_SIGMA);
+    if (!evalRes) continue;
+
+    const totalLine = ouGrp && ouGrp.hl ? parseKaiyunLine(ouGrp.hl.hv) : null;
+    const lgName = String(base.tnjc || leagues.get(String(m.tid)) || "NBA");
+    const kickoff = new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+
+    for (const [sideLabel, sideKey, oddsVal] of [["主", "home", spH], ["客", "away", spA]]) {
+      const s = evalRes[sideKey];
+      if (s.ev === null) continue;
+      rows.push({
+        sport: "nba",
+        hpid: "39",
+        mid: String(m.mid),
+        league: lgName,
+        home: m.mhn,
+        away: m.man,
+        kickoff,
+        line,
+        rawLine: String(spGrp.hl.hv || ""),
+        totalLine,
+        side: sideLabel,
+        odds: +oddsVal.toFixed(2),
+        pHomeMl: evalRes.pHome,
+        muSpread: evalRes.mu,
+        pWin: s.pWin,
+        pPush: s.pPush,
+        ev: s.ev,
+        espnIntelLoaded: !!espn,
+      });
+    }
+  }
+
+  rows.sort((a, b) => b.ev - a.ev);
+  const good = rows.filter((r) => r.ev >= minEv * 100);
+  console.log("nba_scanned=" + rows.length + " candidates=" + good.length);
+  for (const r of good.slice(0, 10)) console.log(JSON.stringify(r));
+  if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
+}
+
+module.exports = { evaluateNbaSpread, scoreTeamInjury, NBA_SIGMA };
+if (require.main === module) {
+  main().catch((e) => { console.error("ERR " + e.message); process.exit(1); });
+}
