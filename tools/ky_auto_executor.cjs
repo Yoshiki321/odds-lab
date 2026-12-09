@@ -67,6 +67,27 @@ function appendAudit(event, payload = {}) {
 /** 构造可解释决策快照（记录为什么下这一单，供赛后 CLV 归因分析） */
 function buildDecisionExplain(pick, confirmOdds) {
   const slipDelta = Number.isFinite(confirmOdds) ? +(confirmOdds - Number(pick.odds)).toFixed(4) : 0;
+  if (pick.strategy === "sharp") {
+    return {
+      sport: pick.sport || "football",
+      strategy: "sharp",
+      sharpBook: pick.sharpBook ?? null,
+      sharpSource: pick.sharpSource ?? null,
+      sharpLine: pick.sharpLine ?? null,
+      kyLine: pick.line ?? null,
+      sameLine: !!pick.sameLine,
+      sharpMethod: pick.sharpMethod ?? null,
+      modelProb: {
+        pWin: pick.pWin ?? null,
+        pPush: pick.pPush ?? null,
+        pLose: Number.isFinite(pick.pWin) && Number.isFinite(pick.pPush) ? +(Math.max(0, 1 - pick.pWin - pick.pPush)).toFixed(4) : null,
+      },
+      evPct: pick.ev ?? null,
+      kellyFrac: pick.kellyFrac ?? null,
+      slippageDelta: slipDelta,
+      rationale: `跨庄尖盘对照(${pick.sharpBook || "sharp"}${pick.sameLine ? "同线" : "跨线"})公允胜率=${pick.pWin ?? "?"}，相对开云@${pick.odds} 净EV=+${pick.ev ?? "?"}%，+30s滑点差=${slipDelta}`,
+    };
+  }
   const isNba = pick.sport === "nba";
   if (isNba) {
     return {
@@ -363,6 +384,8 @@ function parseCliArgs(argv) {
   return {
     mode: String(getVal("--mode", "paper")).toLowerCase(),
     sport: String(getVal("--sport", "football")).toLowerCase(),
+    strategy: String(getVal("--strategy", "model")).toLowerCase(),
+    sharpFile: getVal("--sharp-file", ""),
     hours: Number(getVal("--hours", "6")),
     minEv: Number(getVal("--min-ev", "0.03")),
     maxLine: Number(getVal("--max-line", String(DEFAULT_QUALITY_GATE.maxAbsLine))),
@@ -444,15 +467,33 @@ async function main() {
         appendAudit("SCAN_WARN", { sport: sportTag, error: String(e.message).slice(0, 140) });
       }
     };
-    if (opts.sport === "football" || opts.sport === "all") runScanner("ky_ev_scan.cjs", "football");
-    if (opts.sport === "nba" || opts.sport === "all") runScanner("ky_nba_scan.cjs", "nba");
+    if (opts.strategy === "sharp") {
+      try {
+        const sharpArgs = [path.join(__dirname, "ky_sharp_scan.cjs"), "--sport", opts.sport, "--hours", String(opts.hours), "--min-ev", String(opts.minEv)];
+        if (opts.sharpFile) sharpArgs.push("--sharp-file", opts.sharpFile);
+        const scanOut = cp.execFileSync(process.execPath, sharpArgs, { timeout: 280000, encoding: "utf8" });
+        for (const line of scanOut.split(/\r?\n/)) {
+          const st = line.trim();
+          if (!st.startsWith("{")) continue;
+          try {
+            const obj = JSON.parse(st);
+            if (obj.mid && Number.isFinite(obj.ev)) rawCands.push({ strategy: "sharp", ...obj });
+          } catch {}
+        }
+      } catch (e) {
+        appendAudit("SCAN_WARN", { sport: opts.sport, strategy: "sharp", error: String(e.message).slice(0, 140) });
+      }
+    } else {
+      if (opts.sport === "football" || opts.sport === "all") runScanner("ky_ev_scan.cjs", "football");
+      if (opts.sport === "nba" || opts.sport === "all") runScanner("ky_nba_scan.cjs", "nba");
+    }
 
     const nowMs = Date.now();
     const filtered = rawCands.filter((r) => {
       if (!(r.ev >= opts.minEv * 100)) return false;
       if (!(r.odds >= 1.50 && r.odds <= 3.00)) return false;
       if (!Number.isFinite(r.line)) return false;
-      if (r.sport !== "nba") {
+      if (r.sport !== "nba" && r.strategy !== "sharp") {
         const q = evaluateFootballQualityGate(r, {
           maxAbsLine: opts.maxLine,
           maxFitErr: opts.maxFitErr,

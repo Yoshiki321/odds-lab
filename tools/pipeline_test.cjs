@@ -563,4 +563,94 @@ test("自动下注跨玩法防错门禁：独赢(home)模型通过验证严禁�
   assert.equal(allowed.ok, true);
 });
 
+// 32. Cross-book sharp scanner: same-line Pinnacle vs Kaiyun slow-book EV & bad-tick sanity cap
+test("跨庄尖盘比价：同线Pinnacle保守去水EV核算与异常超高EV坏点熔断", () => {
+  const sharpScan = require("./ky_sharp_scan.cjs");
+  const nowMs = Date.now();
+  const sharpEvent = sharpScan.extractSharpFromOddsApiEvent({
+    home_team: "Arsenal",
+    away_team: "Chelsea",
+    commence_time: new Date(nowMs + 2 * 3600e3).toISOString(),
+    bookmakers: [
+      {
+        key: "pinnacle",
+        last_update: new Date(nowMs - 30_000).toISOString(),
+        markets: [
+          { key: "h2h", outcomes: [{ name: "Arsenal", price: 1.80 }, { name: "Draw", price: 3.70 }, { name: "Chelsea", price: 4.50 }] },
+          { key: "spreads", outcomes: [{ name: "Arsenal", point: -0.5, price: 1.80 }, { name: "Chelsea", point: 0.5, price: 2.12 }] },
+          { key: "totals", outcomes: [{ name: "Over", point: 2.5, price: 1.92 }, { name: "Under", point: 2.5, price: 1.96 }] },
+        ],
+      },
+    ],
+  }, "football");
+  assert.ok(sharpEvent && sharpEvent.sharpBook === "pinnacle" && sharpEvent.spread);
+
+  // 开云慢盘滞留在主 -0.5 @1.94（Pinnacle 已拉低到 1.80）-> 真实跨庄 +EV
+  const good = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 1.94 },
+    sharpEvent,
+    { minEv: 0.025, nowMs }
+  );
+  assert.equal(good.ok, true);
+  assert.equal(good.sameLine, true);
+  assert.ok(good.ev >= 4.0 && good.ev <= 7.0, `期望净EV在4%~7%，实际 ${good.ev}%`);
+
+  // 异常超高赔率 @2.60（+40% EV，疑似坏点/主客反挂）必须触发 sanity 熔断
+  const badTick = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 2.60 },
+    sharpEvent,
+    { minEv: 0.025, nowMs }
+  );
+  assert.equal(badTick.ok, false);
+  assert.ok(badTick.reason.includes("异常超高EV熔断"));
+});
+
+// 33. Cross-book sharp scanner: cross-line lagging book (NBA Pinnacle -6.5 vs Kaiyun -5.5)
+test("跨庄尖盘移盘滞后：NBA Pinnacle已走深至-6.5、开云滞留-5.5的跨线正态映射+EV", () => {
+  const sharpScan = require("./ky_sharp_scan.cjs");
+  const nowMs = Date.now();
+  const nbaSharp = sharpScan.extractSharpFromOddsApiEvent({
+    home_team: "Boston Celtics",
+    away_team: "Atlanta Hawks",
+    commence_time: new Date(nowMs + 3 * 3600e3).toISOString(),
+    bookmakers: [
+      {
+        key: "pinnacle",
+        last_update: new Date(nowMs - 20_000).toISOString(),
+        markets: [
+          { key: "spreads", outcomes: [{ name: "Boston Celtics", point: -6.5, price: 1.93 }, { name: "Atlanta Hawks", point: 6.5, price: 1.95 }] },
+        ],
+      },
+    ],
+  }, "nba");
+  const edge = sharpScan.evaluateCrossBookEdge(
+    { sport: "nba", market: "spread", side: "主", line: -5.5, odds: 1.95 },
+    nbaSharp,
+    { minEv: 0.02, nowMs }
+  );
+  assert.equal(edge.ok, true);
+  assert.equal(edge.sameLine, false);
+  assert.equal(edge.method, "cross_line_nba_normal");
+  assert.ok(edge.ev >= 2.0 && edge.ev <= 8.0, `期望NBA滞后1分净EV在2%~8%，实际 ${edge.ev}%`);
+});
+
+// 34. Crosswalk alignment for Chinese Kaiyun NBA/football vs English Pinnacle names + sharp explain snapshot
+test("跨源队名对齐（开云中文 vs Pinnacle英文）与跨庄策略决策解释快照", () => {
+  const { alignMatch } = require("./match_crosswalk.cjs");
+  const ko = Date.now() + 3600e3;
+  const al = alignMatch(
+    { kickoffMs: ko, home: "波士顿凯尔特人", away: "亚特兰大老鹰" },
+    [{ kickoffMs: ko + 5 * 60_000, home: "Boston Celtics", away: "Atlanta Hawks" }]
+  );
+  assert.equal(al.status, "matched");
+  const cli = autoExec.parseCliArgs(["--mode", "shadow", "--sport", "all", "--strategy", "sharp"]);
+  assert.equal(cli.strategy, "sharp");
+  const ex = autoExec.buildDecisionExplain({
+    strategy: "sharp", sport: "nba", sharpBook: "pinnacle", sharpLine: -6.5, line: -5.5,
+    sameLine: false, pWin: 0.538, pPush: 0, ev: 4.4, kellyFrac: 0.011, odds: 1.95,
+  }, 1.94);
+  assert.equal(ex.strategy, "sharp");
+  assert.ok(ex.rationale.includes("跨庄尖盘对照"));
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);
