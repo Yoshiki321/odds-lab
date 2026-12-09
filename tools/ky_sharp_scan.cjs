@@ -60,13 +60,15 @@ const KY_LEAGUE_TO_ODDS_API = [
 ];
 
 /** 从开云即将开赛列表中识别真正有赛程的 The Odds API sport_key（空赛程返回 []，零配额消耗） */
-function detectActiveOddsApiSports(kyMatches, wantSport = "all") {
+function detectActiveOddsApiSports(kyMatches, wantSport = "all", tidsObj = null) {
   const active = new Map(); // key -> sport
   const youthRe = /(u\d{2}|青年|预备|女足|女篮|wnba|g联赛|发展联盟)/i;
+  // getOriginalDataPB 的场次对象无 tnjc；联赛名在 tids_obj 中按 tid 索引（字段 tn）
+  const tidMap = new Map((Array.isArray(tidsObj) ? tidsObj : []).map((x) => [String(x.tid), String(x.tn || "")]));
   for (const m of kyMatches || []) {
     const sp = String(m.csid) === "2" ? "nba" : "football";
     if (wantSport !== "all" && sp !== wantSport) continue;
-    const lg = String(m.tnjc || "");
+    const lg = String(m.tnjc || "") || tidMap.get(String(m.tid)) || "";
     if (!lg || youthRe.test(lg)) continue;
     for (const rule of KY_LEAGUE_TO_ODDS_API) {
       if (rule.sport === sp && rule.re.test(lg)) {
@@ -674,7 +676,7 @@ async function main() {
     })
     .sort((a, b) => Number(a.mgt) - Number(b.mgt));
 
-  const activeTargets = detectActiveOddsApiSports(fut.slice(0, 1200), opts.sport);
+  const activeTargets = detectActiveOddsApiSports(fut.slice(0, 1200), opts.sport, d.tids_obj);
 
   // 第 2 步：仅对真实有赛程的联赛按需请求尖盘（单联赛 1 点 + 5 分钟本地缓存）
   const sharpData = await fetchSharpEvents(opts.sport, opts.sharpFile, {
