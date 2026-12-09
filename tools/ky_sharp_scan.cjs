@@ -56,7 +56,7 @@ const KY_LEAGUE_TO_ODDS_API = [
   { sport: "football", key: "soccer_france_ligue_one", re: /法甲|法国甲级/i },
   { sport: "football", key: "soccer_uefa_champs_league", re: /欧冠|欧洲冠军/i },
   { sport: "football", key: "soccer_uefa_europa_league", re: /欧联|欧罗巴/i },
-  { sport: "nba", key: "basketball_nba", re: /NBA|美职篮/i },
+  { sport: "nba", key: "basketball_nba", re: /\bNBA\b|美职篮/i },
 ];
 
 /** 从开云即将开赛列表中识别真正有赛程的 The Odds API sport_key（空赛程返回 []，零配额消耗） */
