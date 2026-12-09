@@ -1,0 +1,30 @@
+{
+  "model": "football_residual_v1",
+  "target": "home",
+  "generatedAt": 1796749824167,
+  "generatedAtIso": "2026-12-08T17:10:24.167251+00:00",
+  "nEval": 1510,
+  "minRequiredSamples": 300,
+  "modelBrier": 0.216067,
+  "baselineBrier": 0.214713,
+  "brierDiff": 0.001354,
+  "brierDiffCi95": [
+    -0.000317,
+    0.003267
+  ],
+  "modelLogLoss": 0.621221,
+  "baselineLogLoss": 0.617821,
+  "meanClv": -0.067791,
+  "temperature": 1.0,
+  "oosBeatsBaseline": false,
+  "verified": false,
+  "weights": {
+    "w_mkt": 1.052,
+    "w_stat_diff": 0.1084,
+    "w_delta_line": -0.1331,
+    "w_fatigue": 0.1491,
+    "bias": 0.0088
+  },
+  "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl",
+  "totalLoaded": 1570
+}

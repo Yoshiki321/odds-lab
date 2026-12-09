@@ -1,0 +1,116 @@
+[
+  {
+    "betNo": "PAPER-5942203-1796746799421",
+    "at": "2026-12-08T16:19:59.421Z",
+    "mid": "5942203",
+    "event": "肯维岛 vs 洛斯托夫特镇",
+    "league": "英伊北甲",
+    "market": "全场让球",
+    "side": "主-2.5/3",
+    "line": -2.75,
+    "odds": 1.97,
+    "amount": 10,
+    "kellyFrac": 0.017,
+    "evPct": 9.54,
+    "status": "open",
+    "pnl": null,
+    "result": null,
+    "mode": "paper",
+    "decisionExplain": {
+      "pMkt1x2": {
+        "h": 0.914,
+        "d": 0.057,
+        "a": 0.03
+      },
+      "dcLambdas": {
+        "lh": 3.65,
+        "la": 0.49,
+        "usedOu": true,
+        "fitErr": 0.01467
+      },
+      "modelProb": {
+        "pWin": 0.506,
+        "pPush": 0.099,
+        "pLose": 0.395
+      },
+      "evPct": 9.54,
+      "kellyFrac": 0.017,
+      "slippageDelta": 0,
+      "rationale": "联合1X2+OU Dixon-Coles推导覆盖率=0.506，预期EV=+9.54%，+30s滑点差=0"
+    }
+  },
+  {
+    "betNo": "PAPER-5903679-1796747392178",
+    "at": "2026-12-08T16:29:52.178Z",
+    "mid": "5903679",
+    "event": "皇家马德里(女) vs 马德里CFF(女)",
+    "league": "西女甲",
+    "market": "全场让球",
+    "side": "主-2/2.5",
+    "line": -2.25,
+    "odds": 1.9,
+    "amount": 10,
+    "kellyFrac": 0.012,
+    "evPct": 7.16,
+    "status": "open",
+    "pnl": null,
+    "result": null,
+    "mode": "paper",
+    "decisionExplain": {
+      "pMkt1x2": {
+        "h": 0.866,
+        "d": 0.083,
+        "a": 0.051
+      },
+      "dcLambdas": {
+        "lh": 3.35,
+        "la": 0.67,
+        "usedOu": true,
+        "fitErr": 0.018086
+      },
+      "modelProb": {
+        "pWin": 0.511,
+        "pPush": 0.1,
+        "pLose": 0.389
+      },
+      "evPct": 7.16,
+      "kellyFrac": 0.012,
+      "slippageDelta": 0,
+      "rationale": "联合1X2+OU Dixon-Coles推导覆盖率=0.511，预期EV=+7.16%，+30s滑点差=0"
+    }
+  },
+  {
+    "betNo": "PAPER-5935517-1796748288101",
+    "at": "2026-12-08T16:44:48.101Z",
+    "mid": "5935517",
+    "event": "亚特兰大老鹰 vs 波士顿凯尔特人",
+    "league": "NBA",
+    "sport": "nba",
+    "market": "NBA让分",
+    "side": "主5.5",
+    "line": 5.5,
+    "odds": 1.91,
+    "amount": 10,
+    "kellyFrac": 0.0125,
+    "evPct": 7.4,
+    "status": "open",
+    "pnl": null,
+    "result": null,
+    "mode": "paper",
+    "decisionExplain": {
+      "sport": "nba",
+      "pHomeMl": 0.3885,
+      "muSpread": -3.5404,
+      "totalLine": 218.5,
+      "modelProb": {
+        "pWin": 0.5623,
+        "pPush": 0,
+        "pLose": 0.4377
+      },
+      "evPct": 7.4,
+      "kellyFrac": 0.0125,
+      "slippageDelta": 0,
+      "rationale": "NBA独赢去水反推分差μ=-3.5404，让分覆盖率=0.5623，预期EV=+7.4%，+30s滑点差=0"
+    }
+  }
+]

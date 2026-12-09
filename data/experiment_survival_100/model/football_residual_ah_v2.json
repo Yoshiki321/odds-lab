@@ -1,0 +1,30 @@
+{
+  "model": "football_residual_ah_v2",
+  "target": "ah",
+  "generatedAt": 1796749924932,
+  "generatedAtIso": "2026-12-08T17:12:04.932866+00:00",
+  "nEval": 1414,
+  "minRequiredSamples": 300,
+  "modelBrier": 0.25017,
+  "baselineBrier": 0.249318,
+  "brierDiff": 0.000852,
+  "brierDiffCi95": [
+    -0.000297,
+    0.002044
+  ],
+  "modelLogLoss": 0.693494,
+  "baselineLogLoss": 0.691781,
+  "meanClv": -0.06871,
+  "temperature": 1.35,
+  "oosBeatsBaseline": false,
+  "verified": false,
+  "weights": {
+    "w_mkt": 1.0519,
+    "w_stat_diff": 0.056,
+    "w_delta_line": -0.0153,
+    "w_fatigue": 0.0605,
+    "bias": -0.0147
+  },
+  "dataset": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\training_wide_ah_mapped.jsonl",
+  "totalLoaded": 1570
+}
