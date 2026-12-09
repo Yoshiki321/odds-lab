@@ -594,7 +594,8 @@ async function main() {
   const rows = [];
   let matchedCount = 0;
 
-  for (const m of fut.slice(0, 200)) {
+  // 扩大扫描上限：热门联赛正赛常排在青年队/低级别赛之后，200 会截掉欧冠等主流场次
+  for (const m of fut.slice(0, 1200)) {
     const sp = String(m.csid) === "2" ? "nba" : "football";
     const pool = sharpData.events.filter((e) => e.sport === sp);
     const al = alignMatch({ kickoffMs: Number(m.mgt), home: m.mhn, away: m.man }, pool);
