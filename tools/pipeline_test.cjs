@@ -543,4 +543,24 @@ test("足球深盘与DC拟合质量门控：拦截极端深盘虚假EV，放行�
   assert.equal(minorBlocked.ok, false);
 });
 
+// 31. Auto-executor cross-market target binding (home 1X2 verified model MUST NOT unlock AH live bets)
+test("自动下注跨玩法防错门禁：独赢(home)模型通过验证严禁放行亚盘(ah)实单", () => {
+  const risk = { singleMin: 10, singleMax: 50, maxConcurrentOpenRisk: 30, dailyMaxRisk: 100, experimentMaxLoss: 100 };
+  const okMetrics = { openRisk: 0, dailyStake: 0, dailyLoss: 0, realizedLoss: 0, consecutiveLosses: 0 };
+  const homeModel = { target: "home", verified: true, oosBeatsBaseline: true };
+  const blocked = autoExec.checkCircuitBreakers({
+    mode: "live", killSwitchActive: false, allowLiveEnv: "YES_I_CONFIRM",
+    model: homeModel, expectedTarget: "ah", risk, metrics: okMetrics, balance: 200,
+  });
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.reasons.some((r) => r.includes("模型玩法不匹配")), `应拦截跨玩法放行: ${blocked.reasons.join("; ")}`);
+
+  const ahModel = { target: "ah", verified: true, oosBeatsBaseline: true };
+  const allowed = autoExec.checkCircuitBreakers({
+    mode: "live", killSwitchActive: false, allowLiveEnv: "YES_I_CONFIRM",
+    model: ahModel, expectedTarget: "ah", risk, metrics: okMetrics, balance: 200,
+  });
+  assert.equal(allowed.ok, true);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

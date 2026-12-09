@@ -77,8 +77,9 @@ def parse_row(r: dict, league_code: str, is_fixture: bool = False):
         vals = [fnum(r.get(h_k)), fnum(r.get(d_k)), fnum(r.get(a_k))]
         return vals if all(v is not None and v > 1.0 for v in vals) else None
 
-    sharp_open = tri("BFEH", "BFED", "BFEA") or tri("PSH", "PSD", "PSA") or tri("AvgH", "AvgD", "AvgA")
-    sharp_close = tri("BFECH", "BFECD", "BFECA") or tri("PSCH", "PSCD", "PSCA") or tri("AvgCH", "AvgCD", "AvgCA")
+    # 优先取 Pinnacle（PSH/PSCH）与市场均值（Avg），避免早期低流动性 BFEH 造成虚高基线误差
+    sharp_open = tri("PSH", "PSD", "PSA") or tri("AvgH", "AvgD", "AvgA") or tri("BFEH", "BFED", "BFEA")
+    sharp_close = tri("PSCH", "PSCD", "PSCA") or tri("AvgCH", "AvgCD", "AvgCA") or tri("BFECH", "BFECD", "BFECA")
     soft_open = tri("B365H", "B365D", "B365A") or tri("AvgH", "AvgD", "AvgA")
 
     def pair(k1, k2):

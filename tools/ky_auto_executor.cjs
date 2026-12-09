@@ -38,7 +38,7 @@ const RT = path.join(EXP, "runtime");
 const RISK_FILE = path.join(EXP, "risk_config.json");
 const LIVE_LEDGER_FILE = path.join(EXP, "ledger_user_orders.json");
 const PAPER_LEDGER_FILE = path.join(EXP, "virtual", "auto_paper_ledger.json");
-const MODEL_FOOTBALL = path.join(EXP, "model", "football_residual_v1.json");
+const MODEL_FOOTBALL = path.join(EXP, "model", "football_residual_ah_v2.json"); // 足球执行器交易亚盘(hpid=4)，严格绑定 AH 验证模型
 const MODEL_BASKETBALL = path.join(EXP, "model", "basketball_verified.json");
 const KILL_SWITCH_FILE = path.join(RT, "KILL_SWITCH");
 const LOCK_FILE = path.join(RT, "auto_executor.lock");
@@ -150,6 +150,7 @@ function checkCircuitBreakers({
   allowLiveEnv,
   allowUnverifiedEnv,
   model,
+  expectedTarget,
   risk,
   metrics,
   balance,
@@ -185,9 +186,14 @@ function checkCircuitBreakers({
     if (allowLiveEnv !== "YES_I_CONFIRM") {
       reasons.push("实盘模式已锁定：需显式设置环境变量 ALLOW_LIVE_BET=YES_I_CONFIRM");
     }
-    const modelVerified = !!(model && model.verified === true && model.oosBeatsBaseline === true);
+    const targetMatches = !expectedTarget || (model && model.target === expectedTarget);
+    const modelVerified = !!(model && model.verified === true && model.oosBeatsBaseline === true && targetMatches);
     if (!modelVerified && allowUnverifiedEnv !== "YES_I_UNDERSTAND") {
-      reasons.push("模型未通过 OOS 样本外验证（verified!=true），禁止实盘自动下单");
+      if (model && model.verified === true && !targetMatches) {
+        reasons.push(`模型玩法不匹配：当前模型 target=${model.target}，但执行器需要 ${expectedTarget}，禁止跨玩法实盘下单`);
+      } else {
+        reasons.push("模型未通过 OOS 样本外验证（verified!=true），禁止实盘自动下单");
+      }
     }
     if (!Number.isFinite(balance) || balance < Number(risk?.singleMin || 10)) {
       reasons.push(`实盘余额不足或不可读：balance=${balance}`);
@@ -404,6 +410,7 @@ async function main() {
       allowLiveEnv: process.env.ALLOW_LIVE_BET,
       allowUnverifiedEnv: process.env.ALLOW_UNVERIFIED_MODEL,
       model,
+      expectedTarget: opts.sport === "nba" ? "spread" : "ah",
       risk,
       metrics,
       balance,
@@ -502,9 +509,10 @@ async function main() {
       // 按场次所属体育项目分别取对应验证模型（防止 --sport all 时足球已验证却放行未验证的 NBA 实单）
       const pickModel = pick.sport === "nba" ? modelNba : modelFootball;
       if (opts.mode === "live") {
-        const pickVerified = !!(pickModel && pickModel.verified === true && pickModel.oosBeatsBaseline === true);
+        const expectedTgt = pick.sport === "nba" ? "spread" : "ah";
+        const pickVerified = !!(pickModel && pickModel.verified === true && pickModel.oosBeatsBaseline === true && pickModel.target === expectedTgt);
         if (!pickVerified && process.env.ALLOW_UNVERIFIED_MODEL !== "YES_I_UNDERSTAND") {
-          appendAudit("SPORT_MODEL_UNVERIFIED", { sport: pick.sport || "football", mid: pick.mid });
+          appendAudit("SPORT_MODEL_UNVERIFIED", { sport: pick.sport || "football", expectedTarget: expectedTgt, actualTarget: pickModel?.target || null, mid: pick.mid });
           continue;
         }
       }

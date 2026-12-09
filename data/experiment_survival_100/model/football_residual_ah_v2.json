@@ -1,8 +1,8 @@
 {
   "model": "football_residual_ah_v2",
   "target": "ah",
-  "generatedAt": 1796803506896,
-  "generatedAtIso": "2026-12-09T08:05:06.896719+00:00",
+  "generatedAt": 1796804978405,
+  "generatedAtIso": "2026-12-09T08:29:38.405732+00:00",
   "nEval": 8878,
   "minRequiredSamples": 300,
   "modelBrier": 0.249257,
@@ -11,6 +11,12 @@
   "brierDiffCi95": [
     -0.000263,
     0.000214
+  ],
+  "altBaselineBrier": 0.24928,
+  "altBrierDiff": -2.3e-05,
+  "altBrierDiffCi95": [
+    -0.000319,
+    0.000304
   ],
   "modelLogLoss": 0.691813,
   "baselineLogLoss": 0.691848,

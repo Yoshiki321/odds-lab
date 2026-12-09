@@ -1,8 +1,8 @@
 {
   "model": "football_residual_v1",
   "target": "home",
-  "generatedAt": 1796803246320,
-  "generatedAtIso": "2026-12-09T08:00:46.320814+00:00",
+  "generatedAt": 1796804907791,
+  "generatedAtIso": "2026-12-09T08:28:27.791396+00:00",
   "nEval": 9526,
   "minRequiredSamples": 300,
   "modelBrier": 0.214917,
@@ -12,12 +12,18 @@
     -0.002411,
     -3.4e-05
   ],
+  "altBaselineBrier": 0.213819,
+  "altBrierDiff": 0.001098,
+  "altBrierDiffCi95": [
+    0.000453,
+    0.001706
+  ],
   "modelLogLoss": 0.619742,
   "baselineLogLoss": 0.62306,
   "meanClv": -0.063588,
   "temperature": 1.05,
-  "oosBeatsBaseline": true,
-  "verified": true,
+  "oosBeatsBaseline": false,
+  "verified": false,
   "weights": {
     "w_mkt": 1.0166,
     "w_stat_diff": -0.009,

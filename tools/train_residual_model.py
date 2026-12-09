@@ -407,9 +407,11 @@ def evaluate_walk_forward(samples, target: str = "home"):
     X_hist, y_hist = [], []
     val_logits, val_y = [], []
     by_date = defaultdict(list)
-    m_brier = b_brier = m_ll = b_ll = 0.0
+    by_date_alt = defaultdict(list)
+    m_brier = b_brier = alt_b_brier = m_ll = b_ll = 0.0
     clvs = []
     n_eval = 0
+    n_eval_alt = 0
     latest_params = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     latest_temp = 1.0
 
@@ -426,6 +428,7 @@ def evaluate_walk_forward(samples, target: str = "home"):
             latest_temp = fit_temperature(val_logits, val_y)
 
         for s in day_items:
+            p_alt = None
             if target == "ah":
                 if s.get("ah_line") is None or not s.get("odds_ah"):
                     continue
@@ -437,6 +440,10 @@ def evaluate_walk_forward(samples, target: str = "home"):
                 if not p_ah_vec:
                     continue
                 p_mkt = clip(p_ah_vec[0])
+                if s.get("odds_ah_soft"):
+                    p_alt_vec = devig_power(s["odds_ah_soft"])
+                    if p_alt_vec:
+                        p_alt = clip(p_alt_vec[0])
                 lam_h, lam_a = ratings.predict_lambdas(s["day_num"], s["h_id"], s["a_id"])
                 p_stat = dixon_coles_ah_cover_prob(lam_h, lam_a, ah_line)
                 y = 1.0 if diff > 0 else 0.0
@@ -445,6 +452,10 @@ def evaluate_walk_forward(samples, target: str = "home"):
                 if not p_mkt_vec:
                     continue
                 p_mkt = clip(p_mkt_vec[0])
+                if s.get("odds_1x2_soft"):
+                    p_alt_vec = devig_power(s["odds_1x2_soft"])
+                    if p_alt_vec:
+                        p_alt = clip(p_alt_vec[0])
                 p_stat = clip(ratings.predict_1x2(s["day_num"], s["h_id"], s["a_id"])[0])
                 y = 1.0 if s["hg"] > s["ag"] else 0.0
 
@@ -466,6 +477,10 @@ def evaluate_walk_forward(samples, target: str = "home"):
                 m_ll -= y * math.log(p_mod) + (1.0 - y) * math.log(1.0 - p_mod)
                 b_ll -= y * math.log(p_mkt) + (1.0 - y) * math.log(1.0 - p_mkt)
                 by_date[day].append((p_mod, p_mkt, y))
+                if p_alt is not None:
+                    alt_b_brier += (p_alt - y) ** 2
+                    by_date_alt[day].append((p_mod, p_alt, y))
+                    n_eval_alt += 1
                 val_logits.append(raw_z)
                 val_y.append(y)
                 if s.get("clv") is not None:
@@ -480,11 +495,16 @@ def evaluate_walk_forward(samples, target: str = "home"):
             ratings.add(s["day_num"], s["h_id"], s["a_id"], s["hg"], s["ag"], s.get("hst"), s.get("ast"))
 
     ci95 = block_bootstrap_ci(by_date) if n_eval > 0 else None
+    alt_ci95 = block_bootstrap_ci(by_date_alt) if n_eval_alt > 0 else None
     mean_m_brier = round(m_brier / n_eval, 6) if n_eval else None
     mean_b_brier = round(b_brier / n_eval, 6) if n_eval else None
+    mean_alt_brier = round(alt_b_brier / n_eval_alt, 6) if n_eval_alt else None
     mean_m_ll = round(m_ll / n_eval, 6) if n_eval else None
     mean_b_ll = round(b_ll / n_eval, 6) if n_eval else None
-    beats = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
+    # 防“抄更准盘口伪通过”双基线门禁：必须同时显著跑赢主基线与全部输入盘口（如 B365）
+    beats_primary = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
+    beats_alt = True if alt_ci95 is None else bool(alt_ci95[1] < 0.0)
+    beats = bool(beats_primary and beats_alt)
 
     return {
         "model": f"football_residual_{target}_v2" if target != "home" else "football_residual_v1",
@@ -497,6 +517,9 @@ def evaluate_walk_forward(samples, target: str = "home"):
         "baselineBrier": mean_b_brier,
         "brierDiff": round(mean_m_brier - mean_b_brier, 6) if n_eval else None,
         "brierDiffCi95": ci95,
+        "altBaselineBrier": mean_alt_brier,
+        "altBrierDiff": round(mean_m_brier - mean_alt_brier, 6) if (n_eval and mean_alt_brier is not None) else None,
+        "altBrierDiffCi95": alt_ci95,
         "modelLogLoss": mean_m_ll,
         "baselineLogLoss": mean_b_ll,
         "meanClv": round(sum(clvs) / len(clvs), 6) if clvs else None,
@@ -607,8 +630,10 @@ def load_football_data_jsonl(path: str):
             "hst": r.get("hst"),
             "ast": r.get("ast"),
             "odds_1x2": sharp,
+            "odds_1x2_soft": r.get("softOpen1x2"),
             "ah_line": r.get("ahLine"),
             "odds_ah": sharp_ah,
+            "odds_ah_soft": soft_ah,
             "delta_line": delta_line,
             "delta_logit": delta_logit,
             "ah_delta_logit": ah_delta_logit,
