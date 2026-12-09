@@ -62,6 +62,35 @@ function fitLambdas(pH, pD, pA, ouTarget = null, rho = DC_RHO) {
   return fitDixonColesJoint([pH, pD, pA], ouTarget, rho);
 }
 
+const DEFAULT_QUALITY_GATE = {
+  maxAbsLine: 1.75,  // 拦截 |line|>=2.0 的深盘泊松尾部高估偏差（领先收力效应）
+  maxFitErr: 0.010,  // 拦截 Dixon-Coles 联合拟合失真场次
+  maxFavProb: 0.82,  // 拦截极端强弱悬殊场次（pH/pA > 82%）
+  tierOnly: false,   // 可选：仅放行主流一/二级联赛
+};
+
+/** 足球深盘与拟合质量硬门控（防止泊松尾部高估产生虚假高 EV 污染台账） */
+function evaluateFootballQualityGate(r, opts = {}) {
+  const cfg = { ...DEFAULT_QUALITY_GATE, ...opts };
+  const reasons = [];
+  if (!r || !Number.isFinite(Number(r.line))) {
+    reasons.push("无效让球盘口");
+  } else if (Math.abs(Number(r.line)) > cfg.maxAbsLine + 1e-9) {
+    reasons.push(`深盘尾部高估拦截(|line|=${Math.abs(Number(r.line))}>${cfg.maxAbsLine})`);
+  }
+  if (Number.isFinite(Number(r.fitErr)) && Number(r.fitErr) > cfg.maxFitErr) {
+    reasons.push(`DC拟合误差过高(fitErr=${r.fitErr}>${cfg.maxFitErr})`);
+  }
+  const maxFav = Math.max(Number(r.pH || 0), Number(r.pA || 0));
+  if (maxFav > cfg.maxFavProb) {
+    reasons.push(`极端强弱悬殊(maxFavProb=${maxFav.toFixed(3)}>${cfg.maxFavProb})`);
+  }
+  if (cfg.tierOnly && !r.tier) {
+    reasons.push(`非主流联赛(${r.league || "unknown"})`);
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
 async function main() {
   const hours = Number(process.argv[2] || 6);
   const minEv = Number(process.argv[3] || 0.02);
@@ -142,16 +171,30 @@ async function main() {
       });
     }
   }
+  const argv = process.argv.slice(2);
+  const getFlag = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] ? Number(argv[i + 1]) : d; };
+  const gateOpts = {
+    maxAbsLine: getFlag("--max-line", DEFAULT_QUALITY_GATE.maxAbsLine),
+    maxFitErr: getFlag("--max-fit-err", DEFAULT_QUALITY_GATE.maxFitErr),
+    maxFavProb: getFlag("--max-fav-prob", DEFAULT_QUALITY_GATE.maxFavProb),
+    tierOnly: argv.includes("--tier-only"),
+  };
   const TIER = /英超|西甲|意甲|德甲|法甲|欧冠|欧联|欧国联|英冠|德乙|西乙|葡超|荷甲|巴甲|美职|土超|澳超|日职|日联|韩K|荷乙|沙超/;
-  for (const r of rows) r.tier = TIER.test(r.league);
+  for (const r of rows) {
+    r.tier = TIER.test(r.league);
+    const q = evaluateFootballQualityGate(r, gateOpts);
+    r.qualityOk = q.ok;
+    r.qualityRejectReasons = q.reasons;
+  }
   rows.sort((a, b) => b.ev - a.ev);
-  const good = rows.filter((r) => r.ev >= minEv * 100);
-  console.log("scanned=" + rows.length + " candidates=" + good.length);
+  const good = rows.filter((r) => r.ev >= minEv * 100 && r.qualityOk);
+  const rejectedHighEv = rows.filter((r) => r.ev >= minEv * 100 && !r.qualityOk).length;
+  console.log("scanned=" + rows.length + " candidates=" + good.length + " quality_rejected=" + rejectedHighEv);
   for (const r of good.slice(0, 10)) console.log(JSON.stringify(r));
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
 }
 
-module.exports = { coverProb, evOf, fitLambdas };
+module.exports = { coverProb, evOf, fitLambdas, evaluateFootballQualityGate, DEFAULT_QUALITY_GATE };
 if (require.main === module) {
   main().catch((e) => { console.error("ERR " + e.message); process.exit(1); });
 }

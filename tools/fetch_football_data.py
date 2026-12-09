@@ -81,10 +81,17 @@ def parse_row(r: dict, league_code: str, is_fixture: bool = False):
     sharp_close = tri("BFECH", "BFECD", "BFECA") or tri("PSCH", "PSCD", "PSCA") or tri("AvgCH", "AvgCD", "AvgCA")
     soft_open = tri("B365H", "B365D", "B365A") or tri("AvgH", "AvgD", "AvgA")
 
+    def pair(k1, k2):
+        vals = [fnum(r.get(k1)), fnum(r.get(k2))]
+        return vals if all(v is not None and v > 1.0 for v in vals) else None
+
     ah_line = fnum(r.get("AHh"))
-    ah_open = [fnum(r.get("AvgAHH")), fnum(r.get("AvgAHA"))]
-    ah_close = [fnum(r.get("AvgCAHH")), fnum(r.get("AvgCAHA"))]
-    ou25_open = [fnum(r.get("Avg>2.5")), fnum(r.get("Avg<2.5"))]
+    ah_open = pair("AvgAHH", "AvgAHA")
+    ah_close = pair("AvgCAHH", "AvgCAHA")
+    sharp_open_ah = pair("PAHH", "PAHA") or pair("BFEAHH", "BFEAHA") or ah_open
+    soft_open_ah = pair("B365AHH", "B365AHA") or ah_open
+    sharp_close_ah = pair("PCAHH", "PCAHA") or pair("BFECAHH", "BFECAHA") or ah_close
+    ou25_open = pair("Avg>2.5", "Avg<2.5") or pair("P>2.5", "P<2.5") or pair("B365>2.5", "B365<2.5")
 
     lg_name, tier = LEAGUES.get(league_code, (league_code, 3))
     out = {
@@ -100,9 +107,12 @@ def parse_row(r: dict, league_code: str, is_fixture: bool = False):
         "sharpClose1x2": sharp_close,
         "softOpen1x2": soft_open,
         "ahLine": ah_line,
-        "ahOpen": ah_open if all(v and v > 1.0 for v in ah_open) else None,
-        "ahClose": ah_close if all(v and v > 1.0 for v in ah_close) else None,
-        "ou25Open": ou25_open if all(v and v > 1.0 for v in ou25_open) else None,
+        "ahOpen": ah_open,
+        "ahClose": ah_close,
+        "sharpOpenAh": sharp_open_ah,
+        "softOpenAh": soft_open_ah,
+        "sharpCloseAh": sharp_close_ah,
+        "ou25Open": ou25_open,
     }
     if not is_fixture:
         hg = fnum(r.get("FTHG"))
@@ -125,7 +135,8 @@ def parse_row(r: dict, league_code: str, is_fixture: bool = False):
 
 def main():
     ap = argparse.ArgumentParser(description="抓取 Football-Data.co.uk 免费欧亚盘口与赛果")
-    ap.add_argument("--season", default="2627", help="赛季代码，如 2627 或 2526")
+    ap.add_argument("--season", default="2627", help="单赛季代码，如 2627 或 2526")
+    ap.add_argument("--seasons", default="", help="多赛季逗号分隔（如 2425,2526,2627），优先于 --season")
     ap.add_argument("--leagues", default="E0,SP1,I1,D1,F1", help="逗号分隔联赛代码")
     ap.add_argument("--all", action="store_true", help="抓取全部 11 个一/二级联赛")
     ap.add_argument("--fixtures", action="store_true", help="抓取即将开赛的 fixtures.csv")
@@ -152,31 +163,41 @@ def main():
         return
 
     codes = list(LEAGUES.keys()) if args.all else [c.strip() for c in args.leagues.split(",") if c.strip()]
+    seasons = [s.strip() for s in args.seasons.split(",") if s.strip()] if args.seasons else [args.season]
     all_rows = []
+    seen = set()
     per_league = {}
-    for code in codes:
-        url = f"{BASE}/{args.season}/{code}.csv"
-        try:
-            raw = fetch_text(url)
-            cnt = 0
-            for r in csv.DictReader(io.StringIO(raw)):
-                rec = parse_row(r, code, is_fixture=False)
-                if rec:
-                    all_rows.append(rec)
-                    cnt += 1
-            per_league[code] = cnt
-        except Exception as e:
-            per_league[code] = f"ERR:{e}"
+    for season in seasons:
+        for code in codes:
+            url = f"{BASE}/{season}/{code}.csv"
+            key = f"{season}:{code}" if len(seasons) > 1 else code
+            try:
+                raw = fetch_text(url)
+                cnt = 0
+                for r in csv.DictReader(io.StringIO(raw)):
+                    rec = parse_row(r, code, is_fixture=False)
+                    if rec:
+                        dedup_key = (rec["date"], rec["leagueCode"], rec["home"], rec["away"])
+                        if dedup_key in seen:
+                            continue
+                        seen.add(dedup_key)
+                        rec["season"] = season
+                        all_rows.append(rec)
+                        cnt += 1
+                per_league[key] = cnt
+            except Exception as e:
+                per_league[key] = f"ERR:{e}"
 
     all_rows.sort(key=lambda x: (x["date"], x["timeUtc"] or "", x["leagueCode"], x["home"]))
-    out_fp = args.out or os.path.join(out_dir, f"football_data_{args.season}.jsonl")
+    tag = "_".join(seasons) if len(seasons) > 1 else seasons[0]
+    out_fp = args.out or os.path.join(out_dir, f"football_data_{tag}.jsonl")
     with open(out_fp, "w", encoding="utf8") as f:
         for rec in all_rows:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     print(json.dumps({
         "ok": True,
-        "season": args.season,
+        "seasons": seasons,
         "fetchedAtUtc": datetime.now(timezone.utc).isoformat(),
         "totalRows": len(all_rows),
         "perLeague": per_league,

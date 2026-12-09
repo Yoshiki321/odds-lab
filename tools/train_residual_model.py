@@ -31,6 +31,9 @@ from datetime import datetime, timezone
 EPS = 1e-6
 HALF_LIFE_DAYS = 180.0
 MIN_VERIFY_SAMPLES = 300
+# 分层对角 L2 正则：[w_mkt, w_stat_diff, w_delta_logit, w_fatigue, w_sot_diff, bias]
+# 强锚定市场先验与高噪项，适度释放经过尺度对齐的尖软盘 logit 分歧与射正净差
+DEFAULT_L2_VEC = [500.0, 400.0, 8.0, 300.0, 200.0, 500.0]
 
 
 def clip(p: float, lo: float = EPS, hi: float = 1.0 - EPS) -> float:
@@ -151,12 +154,23 @@ class TimeDecayedTeamRatings:
         self.shrink_k = shrink_k
         self.iters = iters
         self.matches = []  # (day_num, h_id, a_id, hg, ag)
+        self.sot_matches = []  # (day_num, h_id, a_id, hst, ast)
         self._cache_day = None
         self._cache_len = -1
         self._cache_state = None
+        self._sot_cache_day = None
+        self._sot_cache_len = -1
+        self._sot_cache_state = None
 
-    def add(self, day_num: float, h_id: str, a_id: str, hg: int, ag: int):
+    def add(self, day_num: float, h_id: str, a_id: str, hg: int, ag: int, hst=None, ast=None):
         self.matches.append((day_num, h_id, a_id, hg, ag))
+        if hst is not None and ast is not None:
+            try:
+                fh, fa = float(hst), float(ast)
+                if math.isfinite(fh) and math.isfinite(fa) and fh >= 0 and fa >= 0:
+                    self.sot_matches.append((day_num, h_id, a_id, fh, fa))
+            except (TypeError, ValueError):
+                pass
 
     def _fit_for_day(self, cur_day: float):
         if self._cache_day == cur_day and self._cache_len == len(self.matches) and self._cache_state is not None:
@@ -232,6 +246,32 @@ class TimeDecayedTeamRatings:
         lam_h, lam_a = self.predict_lambdas(cur_day, h_id, a_id)
         return dixon_coles_1x2(lam_h, lam_a)
 
+    def predict_sot_diff(self, cur_day: float, h_id: str, a_id: str) -> float:
+        """零泄漏时间衰减射正净差（替代 Understat npxG 的免费基本面信号，缺省返回 0.0）"""
+        if len(self.sot_matches) < 20:
+            return 0.0
+        if self._sot_cache_day != cur_day or self._sot_cache_len != len(self.sot_matches):
+            num = defaultdict(float)
+            den = defaultdict(float)
+            for d, hid, aid, hst, ast in self.sot_matches:
+                dt = cur_day - d
+                if dt <= 0:
+                    continue
+                w = math.exp(-self.decay * dt)
+                diff = hst - ast
+                num[hid] += w * diff
+                den[hid] += w
+                num[aid] -= w * diff
+                den[aid] += w
+            self._sot_cache_day = cur_day
+            self._sot_cache_len = len(self.sot_matches)
+            self._sot_cache_state = (num, den)
+        num, den = self._sot_cache_state
+        # 贝叶斯收缩（k=6）并缩放到 ~[-1, 1] 量级
+        rh = num[h_id] / (den[h_id] + 6.0)
+        ra = num[a_id] / (den[a_id] + 6.0)
+        return max(-2.5, min(2.5, (rh - ra) / 4.0))
+
 
 def _solve_linear_system(A, b):
     """高斯消元（列主元）求解小型线性方程组 Ax = b"""
@@ -256,23 +296,30 @@ def _solve_linear_system(A, b):
     return [M[i][n] for i in range(n)]
 
 
-def fit_l2_logistic(X, y, l2: float = 12.0, lr: float = 0.05, steps: int = 25):
+def fit_l2_logistic(X, y, l2=None, lr: float = 0.05, steps: int = 25):
     """
-    带 L2 正则的残差逻辑回归（IRLS / 阻尼牛顿法，以第 0 维 logit(p_mkt) 锚定先验 w0=1.0）。
-    惩罚项对 0.5 * l2 * ((w0 - 1)^2 + sum_{j>=1} w_j^2 + b^2) 施加收缩：样本不足时自动退回市场概率。
+    带分层对角 L2 正则的残差逻辑回归（IRLS / 阻尼牛顿法，以第 0 维 logit(p_mkt) 锚定先验 w0=1.0）。
+    惩罚项对 0.5 * sum_j l2_j * (theta_j - prior_j)^2 施加收缩：样本不足时自动退回市场概率。
     """
     if not X:
-        return [1.0, 0.0, 0.0, 0.0, 0.0]
+        return [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     dim = len(X[0])
     p_dim = dim + 1  # 最后一维为截距 b
+    if l2 is None:
+        l2_vec = DEFAULT_L2_VEC[:p_dim] if len(DEFAULT_L2_VEC) >= p_dim else (DEFAULT_L2_VEC + [300.0] * (p_dim - len(DEFAULT_L2_VEC)))
+    elif isinstance(l2, (list, tuple)):
+        l2_vec = [float(v) for v in l2[:p_dim]] + [300.0] * max(0, p_dim - len(l2))
+    else:
+        l2_vec = [float(l2)] * p_dim
+
     theta = [0.0] * p_dim
     theta[0] = 1.0  # 市场先验锚点
     prior = [0.0] * p_dim
     prior[0] = 1.0
 
     for _ in range(steps):
-        g = [l2 * (theta[j] - prior[j]) for j in range(p_dim)]
-        H = [[l2 if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
+        g = [l2_vec[j] * (theta[j] - prior[j]) for j in range(p_dim)]
+        H = [[l2_vec[i] if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
         for xi, yi in zip(X, y):
             xv = list(xi) + [1.0]
             z = sum(theta[j] * xv[j] for j in range(p_dim))
@@ -310,7 +357,7 @@ def predict_residual(params, x, temperature: float = 1.0):
     return sigmoid(z / max(0.25, temperature))
 
 
-def fit_temperature(logits_list, y_list, prior_strength: float = 2.0):
+def fit_temperature(logits_list, y_list, prior_strength: float = 8.0):
     """在严格历史验证集上搜索带先验正则（锚向 T=1.0）的温度缩放 T in [0.70, 2.00]，防止小样本过拟合"""
     if len(logits_list) < 40:
         return 1.0
@@ -363,7 +410,7 @@ def evaluate_walk_forward(samples, target: str = "home"):
     m_brier = b_brier = m_ll = b_ll = 0.0
     clvs = []
     n_eval = 0
-    latest_params = [1.0, 0.0, 0.0, 0.0, 0.0]
+    latest_params = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     latest_temp = 1.0
 
     # 按日期分批（同日不互用，杜绝同日泄露）
@@ -375,7 +422,7 @@ def evaluate_walk_forward(samples, target: str = "home"):
         day_items = grouped[day]
         # 仅在积累足够历史后拟合残差参数与温度缩放（严格使用历史验证集，零泄露）
         if len(X_hist) >= 60:
-            latest_params = fit_l2_logistic(X_hist, y_hist, l2=12.0)
+            latest_params = fit_l2_logistic(X_hist, y_hist, l2=DEFAULT_L2_VEC)
             latest_temp = fit_temperature(val_logits, val_y)
 
         for s in day_items:
@@ -401,7 +448,16 @@ def evaluate_walk_forward(samples, target: str = "home"):
                 p_stat = clip(ratings.predict_1x2(s["day_num"], s["h_id"], s["a_id"])[0])
                 y = 1.0 if s["hg"] > s["ag"] else 0.0
 
-            x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), float(s.get("delta_line", 0.0)), float(s.get("fatigue", 0.0))]
+            if target == "ah":
+                d_logit = float(s.get("ah_delta_logit", 0.0))
+            else:
+                if s.get("delta_logit") is not None:
+                    d_logit = float(s["delta_logit"])
+                else:
+                    # 兼容旧数据集（仅有概率空间 delta_line = p_sharp - p_soft）：近似换算到 logit(p_soft)-logit(p_sharp)
+                    d_logit = -4.0 * float(s.get("delta_line", 0.0))
+            sot_diff = ratings.predict_sot_diff(s["day_num"], s["h_id"], s["a_id"])
+            x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), d_logit, float(s.get("fatigue", 0.0)), sot_diff]
             if len(X_hist) >= 60:
                 raw_z = predict_residual_logit(latest_params, x)
                 p_mod = clip(sigmoid(raw_z / latest_temp))
@@ -421,7 +477,7 @@ def evaluate_walk_forward(samples, target: str = "home"):
 
         # 当日全部预测完毕后，才将完赛比分写入球队评分底座（零同日泄露）
         for s in day_items:
-            ratings.add(s["day_num"], s["h_id"], s["a_id"], s["hg"], s["ag"])
+            ratings.add(s["day_num"], s["h_id"], s["a_id"], s["hg"], s["ag"], s.get("hst"), s.get("ast"))
 
     ci95 = block_bootstrap_ci(by_date) if n_eval > 0 else None
     mean_m_brier = round(m_brier / n_eval, 6) if n_eval else None
@@ -450,9 +506,10 @@ def evaluate_walk_forward(samples, target: str = "home"):
         "weights": {
             "w_mkt": round(latest_params[0], 4),
             "w_stat_diff": round(latest_params[1], 4),
-            "w_delta_line": round(latest_params[2], 4),
+            "w_delta_logit": round(latest_params[2], 4),
             "w_fatigue": round(latest_params[3], 4),
-            "bias": round(latest_params[4], 4),
+            "w_sot_diff": round(latest_params[4], 4),
+            "bias": round(latest_params[5], 4),
         },
     }
 
@@ -522,11 +579,19 @@ def load_football_data_jsonl(path: str):
         rest_a = min(14.0, day_num - last_played[a_id]) if a_id in last_played else 7.0
         fatigue = round((rest_h - rest_a) / 7.0, 4)
 
-        # 计算 Sharp-Soft 初盘隐含概率差作为 delta_line 特征
+        # 计算 Sharp-Soft 初盘在 logit 空间的分歧（logit(p_soft) - logit(p_sharp)）
         p_sharp = devig_power(sharp)
         p_soft = devig_power(r["softOpen1x2"]) if r.get("softOpen1x2") else None
         delta_line = (p_sharp[0] - p_soft[0]) if (p_sharp and p_soft) else 0.0
-        # 计算 CLV（若存在收盘尖盘）
+        delta_logit = (logit(p_soft[0]) - logit(p_sharp[0])) if (p_sharp and p_soft) else 0.0
+
+        sharp_ah = r.get("sharpOpenAh") or r.get("ahOpen") or r.get("softOpenAh")
+        soft_ah = r.get("softOpenAh") or r.get("ahOpen")
+        p_sharp_ah = devig_power(sharp_ah) if sharp_ah else None
+        p_soft_ah = devig_power(soft_ah) if soft_ah else None
+        ah_delta_logit = (logit(p_soft_ah[0]) - logit(p_sharp_ah[0])) if (p_sharp_ah and p_soft_ah) else 0.0
+
+        # 计算盲买软盘初盘主胜相对收盘尖盘的净抽水（非模型策略 CLV）
         clv = None
         if r.get("sharpClose1x2") and r.get("softOpen1x2"):
             p_close = devig_power(r["sharpClose1x2"])
@@ -539,10 +604,14 @@ def load_football_data_jsonl(path: str):
             "a_id": a_id,
             "hg": int(r["hg"]),
             "ag": int(r["ag"]),
+            "hst": r.get("hst"),
+            "ast": r.get("ast"),
             "odds_1x2": sharp,
             "ah_line": r.get("ahLine"),
-            "odds_ah": r.get("sharpOpenAh") or r.get("softOpenAh"),
+            "odds_ah": sharp_ah,
             "delta_line": delta_line,
+            "delta_logit": delta_logit,
+            "ah_delta_logit": ah_delta_logit,
             "fatigue": fatigue,
             "clv": clv,
         })

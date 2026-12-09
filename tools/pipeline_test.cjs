@@ -519,4 +519,28 @@ test("自动下注编排器 NBA 模式参数解析与决策解释快照", () => 
   assert.ok(ex.rationale.includes("NBA独赢去水反推分差"));
 });
 
+// 30. Football deep-handicap & DC fitErr quality gate (blocks archived false-positive -2.75 / -2.25 signals)
+test("足球深盘与DC拟合质量门控：拦截极端深盘虚假EV，放行正常主流盘口", () => {
+  const { evaluateFootballQualityGate } = require("./ky_ev_scan.cjs");
+  // 复现 2026-12-09 归档虚拟账里的英伊北甲 -2.75 虚假 +9.54% EV 信号
+  const deepBad = evaluateFootballQualityGate({
+    league: "英伊北甲", tier: false, line: -2.75, fitErr: 0.01467, pH: 0.914, pA: 0.03,
+  });
+  assert.equal(deepBad.ok, false);
+  assert.ok(deepBad.reasons.length >= 3, "应同时触发深盘、拟合误差与极端强弱悬殊拦截");
+
+  // 正常主流盘口应放行
+  const normalOk = evaluateFootballQualityGate({
+    league: "英超", tier: true, line: -0.75, fitErr: 0.0032, pH: 0.62, pA: 0.16,
+  }, { tierOnly: true });
+  assert.equal(normalOk.ok, true);
+  assert.equal(normalOk.reasons.length, 0);
+
+  // 开启 --tier-only 时非主流联赛即使浅盘也拦截
+  const minorBlocked = evaluateFootballQualityGate({
+    league: "卢旺达联", tier: false, line: -0.5, fitErr: 0.002, pH: 0.58, pA: 0.20,
+  }, { tierOnly: true });
+  assert.equal(minorBlocked.ok, false);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

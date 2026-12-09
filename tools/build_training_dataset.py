@@ -37,6 +37,11 @@ DEFAULT_REPORT_DIR = os.path.join(EXP, "reports")
 BJ_TZ = timezone(timedelta(hours=8))
 
 
+def _logit(p: float) -> float:
+    p = max(1e-6, min(1.0 - 1e-6, p))
+    return math.log(p / (1.0 - p))
+
+
 def devig_power(odds):
     if not odds or len(odds) < 2 or any(not math.isfinite(o) or o <= 1.0 for o in odds):
         return None
@@ -190,6 +195,14 @@ def build_wide_rows(football_data_files, xg_index=None):
         p_sharp = devig_power(sharp)
         p_soft = devig_power(r["softOpen1x2"]) if r.get("softOpen1x2") else None
         delta_line = round(p_sharp[0] - p_soft[0], 6) if (p_sharp and p_soft) else 0.0
+        delta_logit = round(_logit(p_soft[0]) - _logit(p_sharp[0]), 6) if (p_sharp and p_soft) else 0.0
+
+        sharp_open_ah = r.get("sharpOpenAh") or r.get("ahOpen")
+        soft_open_ah = r.get("softOpenAh") or r.get("ahOpen")
+        sharp_close_ah = r.get("sharpCloseAh") or r.get("ahClose")
+        p_sharp_ah = devig_power(sharp_open_ah) if sharp_open_ah else None
+        p_soft_ah = devig_power(soft_open_ah) if soft_open_ah else None
+        ah_delta_logit = round(_logit(p_soft_ah[0]) - _logit(p_sharp_ah[0]), 6) if (p_sharp_ah and p_soft_ah) else 0.0
 
         clv_1x2 = None
         if r.get("sharpClose1x2") and r.get("softOpen1x2"):
@@ -216,9 +229,17 @@ def build_wide_rows(football_data_files, xg_index=None):
             "softOpen1x2": r.get("softOpen1x2"),
             "sharpClose1x2": r.get("sharpClose1x2"),
             "ahLine": r.get("ahLine"),
-            "sharpOpenAh": r.get("sharpOpenAh"),
-            "softOpenAh": r.get("softOpenAh"),
+            "sharpOpenAh": sharp_open_ah,
+            "softOpenAh": soft_open_ah,
+            "sharpCloseAh": sharp_close_ah,
+            "ou25Open": r.get("ou25Open"),
+            "hs": r.get("hs"),
+            "as": r.get("as"),
+            "hst": r.get("hst"),
+            "ast": r.get("ast"),
             "delta_line": delta_line,
+            "delta_logit": delta_logit,
+            "ah_delta_logit": ah_delta_logit,
             "fatigue": fatigue,
             "npxgd_diff": npxgd_diff,
             "luck_diff": luck_diff,
@@ -285,13 +306,15 @@ def render_attribution_markdown(date_str: str, wide_rows, attributed_rows, state
     counts = Counter(x["attribution"] for x in attributed_rows)
     xg_cov = sum(1 for r in wide_rows if r.get("npxgd_diff") is not None)
     ah_cov = sum(1 for r in wide_rows if r.get("ahLine") is not None)
+    ah_odds_cov = sum(1 for r in wide_rows if r.get("sharpOpenAh"))
+    sot_cov = sum(1 for r in wide_rows if r.get("hst") is not None and r.get("ast") is not None)
 
     lines = [
         f"# Odds-Lab 训练宽表与 CLV 赛后归因报告（{date_str}）",
         "",
         "## 1. 训练数据宽表覆盖度",
         f"- 零泄漏训练宽表样本数：**{len(wide_rows)}** 场",
-        f"- 含亚盘主线特征：**{ah_cov}** 场｜含 Understat npxG 特征：**{xg_cov}** 场｜休整天数疲劳差：**100%**",
+        f"- 含亚盘主线：**{ah_cov}** 场（含亚盘赔率：**{ah_odds_cov}** 场）｜含射正特征(SoT)：**{sot_cov}** 场｜Understat npxG：**{xg_cov}** 场｜休整疲劳差：**100%**",
         f"- 开云快照累计：`mainOk={state_counts.get('mainOk', 0)}` · `closingOk={state_counts.get('closingOk', 0)}` · `missing={state_counts.get('missing', 0)}`",
         "",
         "## 2. 决策 CLV 归因分布（用于指导下一轮算法调优）",

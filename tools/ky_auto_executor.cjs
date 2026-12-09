@@ -29,6 +29,7 @@ const auth = require("./ky_api_auth.cjs");
 const { shrunkKelly, scaleConcurrentStakes } = require("./pricing.cjs");
 const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
+const { evaluateFootballQualityGate, DEFAULT_QUALITY_GATE } = require("./ky_ev_scan.cjs");
 const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -358,6 +359,9 @@ function parseCliArgs(argv) {
     sport: String(getVal("--sport", "football")).toLowerCase(),
     hours: Number(getVal("--hours", "6")),
     minEv: Number(getVal("--min-ev", "0.03")),
+    maxLine: Number(getVal("--max-line", String(DEFAULT_QUALITY_GATE.maxAbsLine))),
+    maxFitErr: Number(getVal("--max-fit-err", String(DEFAULT_QUALITY_GATE.maxFitErr))),
+    tierOnly: argv.includes("--tier-only"),
     noWait: argv.includes("--no-wait"),
   };
 }
@@ -415,7 +419,12 @@ async function main() {
     const rawCands = [];
     const runScanner = (scriptName, sportTag) => {
       try {
-        const scanOut = cp.execFileSync(process.execPath, [path.join(__dirname, scriptName), String(opts.hours), String(opts.minEv)], {
+        const scanArgs = [path.join(__dirname, scriptName), String(opts.hours), String(opts.minEv)];
+        if (sportTag === "football") {
+          scanArgs.push("--max-line", String(opts.maxLine), "--max-fit-err", String(opts.maxFitErr));
+          if (opts.tierOnly) scanArgs.push("--tier-only");
+        }
+        const scanOut = cp.execFileSync(process.execPath, scanArgs, {
           timeout: 280000,
           encoding: "utf8",
         });
@@ -436,6 +445,17 @@ async function main() {
       if (!(r.ev >= opts.minEv * 100)) return false;
       if (!(r.odds >= 1.50 && r.odds <= 3.00)) return false;
       if (!Number.isFinite(r.line)) return false;
+      if (r.sport !== "nba") {
+        const q = evaluateFootballQualityGate(r, {
+          maxAbsLine: opts.maxLine,
+          maxFitErr: opts.maxFitErr,
+          tierOnly: opts.tierOnly,
+        });
+        if (!q.ok) {
+          appendAudit("QUALITY_GATE_REJECT", { mid: r.mid, league: r.league, line: r.line, ev: r.ev, reasons: q.reasons });
+          return false;
+        }
+      }
       if (metrics.seenMids.has(String(r.mid))) return false;
       const kMs = Date.parse(String(r.kickoff).replace(" ", "T") + ":00+08:00");
       if (!Number.isFinite(kMs)) return false;
