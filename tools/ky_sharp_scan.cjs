@@ -44,7 +44,39 @@ const { alignMatch } = require("./match_crosswalk.cjs");
 const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
 const SHARP_CRED_FILE = path.join(EXP, "runtime", "sharp_api_credentials.json");
+const SHARP_CACHE_FILE = path.join(EXP, "runtime", "sharp_odds_cache.json");
 const DEFAULT_FIXTURES = path.join(ROOT, "data", "free_sources", "football_data_fixtures.jsonl");
+
+/** 开云中文联赛名 -> The Odds API sport_key 精确映射（先查开云免费赛程，按需拉取尖盘，节省 12x~24x 配额） */
+const KY_LEAGUE_TO_ODDS_API = [
+  { sport: "football", key: "soccer_epl", re: /英超|英格兰超级/i },
+  { sport: "football", key: "soccer_spain_la_liga", re: /西甲|西班牙甲级/i },
+  { sport: "football", key: "soccer_italy_serie_a", re: /意甲|意大利甲级/i },
+  { sport: "football", key: "soccer_germany_bundesliga", re: /德甲|德国甲级/i },
+  { sport: "football", key: "soccer_france_ligue_one", re: /法甲|法国甲级/i },
+  { sport: "football", key: "soccer_uefa_champs_league", re: /欧冠|欧洲冠军/i },
+  { sport: "football", key: "soccer_uefa_europa_league", re: /欧联|欧罗巴/i },
+  { sport: "nba", key: "basketball_nba", re: /NBA|美职篮/i },
+];
+
+/** 从开云即将开赛列表中识别真正有赛程的 The Odds API sport_key（空赛程返回 []，零配额消耗） */
+function detectActiveOddsApiSports(kyMatches, wantSport = "all") {
+  const active = new Map(); // key -> sport
+  const youthRe = /(u\d{2}|青年|预备|女足|女篮|wnba|g联赛|发展联盟)/i;
+  for (const m of kyMatches || []) {
+    const sp = String(m.csid) === "2" ? "nba" : "football";
+    if (wantSport !== "all" && sp !== wantSport) continue;
+    const lg = String(m.tnjc || "");
+    if (!lg || youthRe.test(lg)) continue;
+    for (const rule of KY_LEAGUE_TO_ODDS_API) {
+      if (rule.sport === sp && rule.re.test(lg)) {
+        active.set(rule.key, sp);
+        break;
+      }
+    }
+  }
+  return Array.from(active.entries()).map(([key, sport]) => ({ key, sport }));
+}
 
 const HTTP_TIMEOUT_MS = 15000;
 const DC_RHO = -0.10;
@@ -84,7 +116,7 @@ function httpsGet(u, headers = {}) {
     const r = https.get(u, { headers, rejectUnauthorized: false, timeout: HTTP_TIMEOUT_MS }, (rr) => {
       let d = "";
       rr.on("data", (x) => (d += x));
-      rr.on("end", () => res({ status: rr.statusCode, body: d }));
+      rr.on("end", () => res({ status: rr.statusCode, headers: rr.headers || {}, body: d }));
     });
     r.on("timeout", () => r.destroy(new Error("GET timeout")));
     r.on("error", rej);
@@ -482,7 +514,19 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
   };
 }
 
-async function fetchSharpEvents(sport, sharpFile = "") {
+function loadSharpCache() {
+  try { return JSON.parse(fs.readFileSync(SHARP_CACHE_FILE, "utf8")); }
+  catch { return {}; }
+}
+
+function saveSharpCache(cache) {
+  try {
+    fs.mkdirSync(path.dirname(SHARP_CACHE_FILE), { recursive: true });
+    auth.atomicWrite(SHARP_CACHE_FILE, JSON.stringify(cache, null, 2));
+  } catch {}
+}
+
+async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, fullMarkets = false, cacheTtlSec = 300 } = {}) {
   if (sharpFile && fs.existsSync(sharpFile)) {
     const raw = fs.readFileSync(sharpFile, "utf8").trim();
     const events = [];
@@ -502,29 +546,71 @@ async function fetchSharpEvents(sport, sharpFile = "") {
         } catch {}
       }
     }
-    return { source: `file:${path.basename(sharpFile)}`, events };
+    return { source: `file:${path.basename(sharpFile)}`, events, creditsUsed: 0, creditsRemaining: null };
   }
 
   const apiKey = loadOddsApiKey();
   if (apiKey) {
-    const targetSports = sport === "all" ? ["football", "nba"] : [sport];
+    // 若传入开云实况活跃联赛列表，则只查询当前窗口真有比赛的联赛（无赛程=0请求=0扣点）
+    let targets = Array.isArray(activeTargets)
+      ? activeTargets
+      : (sport === "all" ? ["football", "nba"] : [sport]).flatMap((sp) => (ODDS_API_SPORTS[sp] || []).map((key) => ({ key, sport: sp })));
+    if (!targets.length) {
+      return { source: "the-odds-api-v4(skipped-no-active-leagues)", events: [], creditsUsed: 0, creditsRemaining: null };
+    }
+
+    // 省点核心：regions=eu（Pinnacle/Betfair 均在 eu，省 50%）+ 默认 markets=spreads（单玩法 1 点/联赛，省 67%）
+    const marketsParam = fullMarkets ? "h2h,spreads,totals" : "spreads";
+    const cache = loadSharpCache();
+    let cacheDirty = false;
+    const nowMs = Date.now();
     const events = [];
-    for (const sp of targetSports) {
-      for (const key of ODDS_API_SPORTS[sp] || []) {
-        const url = `https://api.the-odds-api.com/v4/sports/${key}/odds/?apiKey=${encodeURIComponent(apiKey)}&regions=eu,us&markets=h2h,spreads,totals&oddsFormat=decimal&bookmakers=pinnacle,betfair_ex_eu,matchbook,lowvig,betonlineag,bet365`;
-        try {
-          const resp = await httpsGet(url);
-          if (resp.status === 200) {
-            const arr = JSON.parse(resp.body);
-            for (const ev of Array.isArray(arr) ? arr : []) {
-              const parsed = extractSharpFromOddsApiEvent(ev, sp);
-              if (parsed) events.push(parsed);
+    let creditsUsed = 0;
+    let creditsRemaining = null;
+    let cacheHits = 0;
+
+    for (const { key, sport: sp } of targets) {
+      const cacheKey = `${key}:${marketsParam}`;
+      const cached = cache[cacheKey];
+      if (cached && nowMs - Number(cached.fetchedAtMs || 0) <= cacheTtlSec * 1000 && Array.isArray(cached.events)) {
+        for (const ev of cached.events) events.push(ev);
+        cacheHits++;
+        continue;
+      }
+
+      const url = `https://api.the-odds-api.com/v4/sports/${key}/odds/?apiKey=${encodeURIComponent(apiKey)}&regions=eu&markets=${marketsParam}&oddsFormat=decimal&bookmakers=pinnacle,betfair_ex_eu,matchbook,bet365`;
+      try {
+        const resp = await httpsGet(url);
+        const lastCost = Number(resp.headers["x-requests-last"]);
+        const rem = Number(resp.headers["x-requests-remaining"]);
+        if (Number.isFinite(lastCost)) creditsUsed += lastCost;
+        else if (resp.status === 200) creditsUsed += fullMarkets ? 3 : 1;
+        if (Number.isFinite(rem)) creditsRemaining = rem;
+
+        if (resp.status === 200) {
+          const arr = JSON.parse(resp.body);
+          const parsedList = [];
+          for (const ev of Array.isArray(arr) ? arr : []) {
+            const parsed = extractSharpFromOddsApiEvent(ev, sp);
+            if (parsed) {
+              events.push(parsed);
+              parsedList.push(parsed);
             }
           }
-        } catch {}
-      }
+          cache[cacheKey] = { fetchedAtMs: nowMs, events: parsedList };
+          cacheDirty = true;
+        }
+      } catch {}
     }
-    return { source: "the-odds-api-v4", events };
+    if (cacheDirty) saveSharpCache(cache);
+    return {
+      source: "the-odds-api-v4",
+      events,
+      activeLeagues: targets.map((t) => t.key),
+      cacheHits,
+      creditsUsed,
+      creditsRemaining,
+    };
   }
 
   // 零密钥兜底：读取 football_data_fixtures.jsonl
@@ -555,26 +641,24 @@ function parseCliArgs(argv) {
     hours: Number(getVal("--hours", posNums[0] || "12")),
     minEv: Number(getVal("--min-ev", posNums[1] || String(DEFAULT_SHARP_OPTS.minEv))),
     sharpFile: getVal("--sharp-file", ""),
+    fullMarkets: argv.includes("--full-markets"),
+    cacheTtlSec: Number(getVal("--cache-ttl", "300")),
   };
 }
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
-  const sharpData = await fetchSharpEvents(opts.sport, opts.sharpFile);
-  if (!sharpData.events.length) {
+  const c = auth.load();
+  if (!c || !c.templates || !c.templates.getOriginalDataPB || !c.templates.getMatchBaseInfoByOddsPB) {
     console.log(JSON.stringify({
       ok: false,
-      source: sharpData.source,
-      message: "未获取到尖盘参考数据。请配置 ODDS_API_KEY（或 runtime/sharp_api_credentials.json），或先运行 fetch_football_data.py --fixtures。",
+      source: "kaiyun-no-cred",
+      message: "未配置开云凭据模板（getOriginalDataPB / getMatchBaseInfoByOddsPB），跳过尖盘 API 请求以节省配额。",
     }));
     process.exit(0);
   }
 
-  const c = auth.load();
-  if (!c || !c.templates || !c.templates.getOriginalDataPB || !c.templates.getMatchBaseInfoByOddsPB) {
-    throw new Error("开云凭据模板不全，缺少 getOriginalDataPB 或 getMatchBaseInfoByOddsPB");
-  }
-
+  // 第 1 步：先免费拉取开云即将开赛列表，识别真实活跃联赛，避免白白消耗 The Odds API 配额
   const t = c.templates.getOriginalDataPB;
   const d = unwrapKy((await httpsGet(t.url.replace(/t=\d+/, "t=" + Date.now()), t.headers)).body);
   const ml = d.matchsList || [];
@@ -589,6 +673,28 @@ async function main() {
       return k > now + 15 * 60000 && k < now + opts.hours * 3600e3;
     })
     .sort((a, b) => Number(a.mgt) - Number(b.mgt));
+
+  const activeTargets = detectActiveOddsApiSports(fut.slice(0, 1200), opts.sport);
+
+  // 第 2 步：仅对真实有赛程的联赛按需请求尖盘（单联赛 1 点 + 5 分钟本地缓存）
+  const sharpData = await fetchSharpEvents(opts.sport, opts.sharpFile, {
+    activeTargets,
+    fullMarkets: opts.fullMarkets,
+    cacheTtlSec: opts.cacheTtlSec,
+  });
+  if (!sharpData.events.length) {
+    console.log(JSON.stringify({
+      ok: true,
+      source: sharpData.source,
+      activeLeagues: sharpData.activeLeagues || [],
+      creditsUsed: sharpData.creditsUsed ?? 0,
+      creditsRemaining: sharpData.creditsRemaining ?? null,
+      message: activeTargets.length === 0
+        ? `未来 ${opts.hours}h 内目标五大联赛/欧冠/NBA 无开云赛程，0 扣点跳过`
+        : "未获取到尖盘参考数据（请检查 ODDS_API_KEY 或 fixtures 文件）",
+    }));
+    process.exit(0);
+  }
 
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
@@ -659,7 +765,7 @@ async function main() {
   }
 
   rows.sort((a, b) => b.ev - a.ev);
-  console.log(`sharp_source=${sharpData.source} sharp_events=${sharpData.events.length} aligned=${matchedCount} candidates=${rows.length}`);
+  console.log(`sharp_source=${sharpData.source} active_leagues=${(sharpData.activeLeagues || []).length} sharp_events=${sharpData.events.length} aligned=${matchedCount} candidates=${rows.length} credits_used=${sharpData.creditsUsed ?? 0} credits_remaining=${sharpData.creditsRemaining ?? "N/A"} cache_hits=${sharpData.cacheHits ?? 0}`);
   for (const r of rows.slice(0, 15)) console.log(JSON.stringify(r));
 }
 
@@ -667,6 +773,7 @@ module.exports = {
   extractSharpFromOddsApiEvent,
   extractSharpFromFixtureRow,
   evaluateCrossBookEdge,
+  detectActiveOddsApiSports,
   DEFAULT_SHARP_OPTS,
 };
 

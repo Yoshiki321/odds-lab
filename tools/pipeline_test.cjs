@@ -653,4 +653,22 @@ test("跨源队名对齐（开云中文 vs Pinnacle英文）与跨庄策略决�
   assert.ok(ex.rationale.includes("跨庄尖盘对照"));
 });
 
+// 35. Sharp scanner active-league pre-filter (saves 12x~24x Odds API credits)
+test("跨庄尖盘按需省点预筛：仅提取有正赛的联赛key，过滤青年队/女足且空赛程0扣点", () => {
+  const { detectActiveOddsApiSports } = require("./ky_sharp_scan.cjs");
+  const mockKy = [
+    { csid: "1", tnjc: "欧冠" },
+    { csid: "1", tnjc: "欧冠U19" },       // 青年队应忽略
+    { csid: "1", tnjc: "西女甲" },         // 女足应忽略
+    { csid: "1", tnjc: "卢旺达联" },       // 非目标联赛应忽略
+    { csid: "2", tnjc: "NBA" },
+    { csid: "2", tnjc: "NBA发展联盟" },    // 发展联盟应忽略
+  ];
+  const active = detectActiveOddsApiSports(mockKy, "all");
+  const keys = active.map((x) => x.key).sort();
+  assert.deepEqual(keys, ["basketball_nba", "soccer_uefa_champs_league"]);
+  // 无目标联赛赛程时必须返回空数组（0 次 API 调用 = 0 扣点）
+  assert.deepEqual(detectActiveOddsApiSports([{ csid: "1", tnjc: "英伊北甲" }], "all"), []);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);
