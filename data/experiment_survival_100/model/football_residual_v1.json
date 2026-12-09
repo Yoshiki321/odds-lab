@@ -1,31 +1,31 @@
 {
   "model": "football_residual_v1",
   "target": "home",
-  "generatedAt": 1796802480388,
-  "generatedAtIso": "2026-12-09T07:48:00.388701+00:00",
-  "nEval": 1510,
+  "generatedAt": 1796803246320,
+  "generatedAtIso": "2026-12-09T08:00:46.320814+00:00",
+  "nEval": 9526,
   "minRequiredSamples": 300,
-  "modelBrier": 0.214485,
-  "baselineBrier": 0.214713,
-  "brierDiff": -0.000228,
+  "modelBrier": 0.214917,
+  "baselineBrier": 0.216088,
+  "brierDiff": -0.001171,
   "brierDiffCi95": [
-    -0.000889,
-    0.000328
+    -0.002411,
+    -3.4e-05
   ],
-  "modelLogLoss": 0.617402,
-  "baselineLogLoss": 0.617821,
-  "meanClv": -0.067791,
-  "temperature": 1.0,
-  "oosBeatsBaseline": false,
-  "verified": false,
+  "modelLogLoss": 0.619742,
+  "baselineLogLoss": 0.62306,
+  "meanClv": -0.063588,
+  "temperature": 1.05,
+  "oosBeatsBaseline": true,
+  "verified": true,
   "weights": {
-    "w_mkt": 0.9979,
-    "w_stat_diff": 0.0139,
-    "w_delta_logit": 0.5272,
-    "w_fatigue": 0.0114,
-    "w_sot_diff": 0.0,
-    "bias": -0.0081
+    "w_mkt": 1.0166,
+    "w_stat_diff": -0.009,
+    "w_delta_logit": 1.023,
+    "w_fatigue": -0.052,
+    "w_sot_diff": 0.0164,
+    "bias": -0.0299
   },
   "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl",
-  "totalLoaded": 1570
+  "totalLoaded": 9586
 }
