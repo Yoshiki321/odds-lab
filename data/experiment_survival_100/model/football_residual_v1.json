@@ -1,8 +1,8 @@
 {
   "model": "football_residual_v1",
   "target": "home",
-  "generatedAt": 1796804907791,
-  "generatedAtIso": "2026-12-09T08:28:27.791396+00:00",
+  "generatedAt": 1797269170437,
+  "generatedAtIso": "2026-12-14T17:26:10.437638+00:00",
   "nEval": 9526,
   "minRequiredSamples": 300,
   "modelBrier": 0.214917,
