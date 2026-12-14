@@ -8,7 +8,7 @@
 
 ## 一键接管提示词（直接复制发给本地 Agent）
 
-直接复制下面这段话发给你的本地 Agent（OpenCode / Claude Code），它会自动下载/同步最新代码并按仓库内置 Skill（`.claude/skills/odds-lab-ops.md`）完成验证、发版、循环采集与风控执行：
+直接复制下面这段话发给你的本地 Agent（OpenCode / Claude Code），它会自动下载/同步最新代码并按仓库内置 Skill（`.claude/skills/odds-lab-ops.md`；**全能力总清单见 [`.claude/skills/odds-lab-capabilities.md`](.claude/skills/odds-lab-capabilities.md)**）完成验证、发版、循环采集与风控执行：
 
 ```text
 下载并同步 https://github.com/Yoshiki321/odds-lab.git 的最新 main 代码，然后加载并严格按照 .claude/skills/odds-lab-ops.md 执行更新、测试、发版、每日循环采集分析与风控下注流程。
@@ -53,7 +53,7 @@ odds-lab/
 ├── memory/                      # 踩坑复盘与策略沉淀
 ├── scraper.js                   # 历史赛果与参考盘口批量抓取器
 ├── AGENTS.md                    # 代理会话入口与运行铁律
-└── .claude/                     # 项目规范与专项操作手册（skills）
+└── .claude/                     # 项目规范与专项操作手册（skills；全能力总入口 odds-lab-capabilities.md）
 ```
 
 ---

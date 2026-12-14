@@ -1,6 +1,7 @@
 # AGENTS.md — Odds-Lab（盘口与赔率实验室 · 会话入口）
 
 ## 启动第一步（不可跳过）
+- **全能力总技能（Skill）**：`.claude/skills/odds-lab-capabilities.md` —— 所有接口调用、数据采集、算法模型、执行器、账本对账与定时自动化的一张总清单。
 - **总操作手册（Skill）**：优先读取 `.claude/skills/odds-lab-ops.md` 、`docs/ARCHITECTURE_AND_OPS.md` 与 `docs/MARKETS_AND_API_REFERENCE.md`（同步代码、玩法/接口/网址全清单、发版打包、核心文件地图、每日循环采集与风控下注全流程）。
 **必读**：`C:\zwkj\竞彩助手\.claude\CLAUDE.md`（全文，铁律+纪律+定时现状+自我提升闭环）。
 读不到就停下来问，不要凭猜测干活。

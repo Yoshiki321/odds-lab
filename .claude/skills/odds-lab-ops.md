@@ -13,6 +13,7 @@ description: Odds-Lab（Yoshiki321/odds-lab）本地 Agent 全流程操作手册
 
 | 职责域 | 核心文件 | 用途说明 |
 |---|---|---|
+| **全能力总技能** | `.claude/skills/odds-lab-capabilities.md` | 全部接口、采集、算法、执行、账本、自动化与故障处置的一张总清单 |
 | **架构与 SOP** | `docs/ARCHITECTURE_AND_OPS.md` | 建模范式、去水/EV 公式、每日循环时间表、执行层/分析层分工 |
 | **玩法与接口总览** | `docs/MARKETS_AND_API_REFERENCE.md` | 竞彩/欧亚/开云玩法映射、全部接口路径、解包/结算码、网址与风控限制 |
 | **免费数据源手册** | `.claude/skills/free-data-sources.md`、`tools/fetch_football_data.py`、`tools/fetch_espn_intel.py` | 经实测免费免 Key 源（Football-Data 11 联赛尖盘/xG、ESPN 足球首发/NBA 伤停）及训练联动 |
