@@ -187,6 +187,17 @@ async function main() {
 
   rows.sort((a, b) => b.ev - a.ev);
   const good = rows.filter((r) => r.ev >= minEv * 100);
+  // 全量落盘（含负 EV 与所有方向），供复盘/门槛校准，零额外 API 消耗
+  try {
+    const fs2 = require("node:fs"), path2 = require("node:path");
+    const dir = path2.join(__dirname, "..", "data", "experiment_survival_100", "eval_logs");
+    fs2.mkdirSync(dir, { recursive: true });
+    const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    const at = new Date().toISOString();
+    const file = path2.join(dir, `nba_${day}.jsonl`);
+    const summary = { type: "summary", at, sport: "nba", hours, minEv, scanned: rows.length, candidates: good.length, espnIntelLoaded: rows.some((r) => r.espnIntelLoaded) };
+    fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
+  } catch {}
   console.log("nba_scanned=" + rows.length + " candidates=" + good.length);
   for (const r of good.slice(0, 10)) console.log(JSON.stringify(r));
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));

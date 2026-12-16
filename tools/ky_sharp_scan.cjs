@@ -45,6 +45,7 @@ const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
 const SHARP_CRED_FILE = path.join(EXP, "runtime", "sharp_api_credentials.json");
 const SHARP_CACHE_FILE = path.join(EXP, "runtime", "sharp_odds_cache.json");
+const EVAL_DIR = path.join(EXP, "eval_logs");
 const DEFAULT_FIXTURES = path.join(ROOT, "data", "free_sources", "football_data_fixtures.jsonl");
 
 /** 开云中文联赛名 -> The Odds API sport_key 精确映射（先查开云免费赛程，按需拉取尖盘，节省 12x~24x 配额） */
@@ -700,6 +701,9 @@ async function main() {
 
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
+  const diagRows = [];
+  const alignStats = {};
+  const diagAt = new Date().toISOString();
   let matchedCount = 0;
 
   // 扩大扫描上限：热门联赛正赛常排在青年队/低级别赛之后，200 会截掉欧冠等主流场次
@@ -707,6 +711,7 @@ async function main() {
     const sp = String(m.csid) === "2" ? "nba" : "football";
     const pool = sharpData.events.filter((e) => e.sport === sp);
     const al = alignMatch({ kickoffMs: Number(m.mgt), home: m.mhn, away: m.man }, pool);
+    alignStats[al.status] = (alignStats[al.status] || 0) + 1;
     if (al.status !== "matched") continue;
     matchedCount++;
     const sharpRef = al.match;
@@ -738,6 +743,16 @@ async function main() {
             sharpRef,
             { minEv: opts.minEv, nowMs: now }
           );
+          // 全量评估落盘（含负 EV 与被拒原因），用于后续门槛校准/回测，零额外 API 消耗
+          diagRows.push({
+            at: diagAt, mid: String(m.mid), sport: sp, league: String(base.tnjc || m.tnjc || ""),
+            home: m.mhn, away: m.man, kickoff, side, line: kyLine, rawLine: String(hc.hl.hv || ""),
+            odds: +odds.toFixed(3), sharpBook: res.sharpBook || sharpRef.sharpBook || null,
+            sharpLine: res.sharpLine ?? (sharpRef.spread ? sharpRef.spread.line : (sharpRef.total ? sharpRef.total.line : null)),
+            method: res.method || null, ok: !!res.ok, evPct: res.ev ?? null, rawEvPct: res.rawEvPct ?? null,
+            pWin: res.pWin ?? null, pPush: res.pPush ?? null, sameLine: res.sameLine ?? null,
+            reason: res.reason || null, minEv: opts.minEv,
+          });
           if (res.ok) {
             rows.push({
               mid: m.mid,
@@ -765,6 +780,20 @@ async function main() {
       }
     }
   }
+
+  // 每次扫描追加：1 条 summary + 全部 offer 评估（含负 EV），供云端/本地复盘校准
+  try {
+    fs.mkdirSync(EVAL_DIR, { recursive: true });
+    const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    const evalFile = path.join(EVAL_DIR, `sharp_${day}.jsonl`);
+    const summary = {
+      type: "summary", at: diagAt, source: sharpData.source, sport: opts.sport, hours: opts.hours, minEv: opts.minEv,
+      activeLeagues: (sharpData.activeLeagues || []).length, sharpEvents: sharpData.events.length, futureMatches: fut.length,
+      alignStats, aligned: matchedCount, evaluatedOffers: diagRows.length, candidates: rows.length,
+      creditsUsed: sharpData.creditsUsed ?? 0, creditsRemaining: sharpData.creditsRemaining ?? null, cacheHits: sharpData.cacheHits ?? 0,
+    };
+    fs.appendFileSync(evalFile, [summary, ...diagRows.map((r) => ({ type: "edge", ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
+  } catch {}
 
   rows.sort((a, b) => b.ev - a.ev);
   console.log(`sharp_source=${sharpData.source} active_leagues=${(sharpData.activeLeagues || []).length} sharp_events=${sharpData.events.length} aligned=${matchedCount} candidates=${rows.length} credits_used=${sharpData.creditsUsed ?? 0} credits_remaining=${sharpData.creditsRemaining ?? "N/A"} cache_hits=${sharpData.cacheHits ?? 0}`);
