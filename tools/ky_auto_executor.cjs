@@ -351,7 +351,12 @@ async function reconcileLiveLedger(c, ledger) {
       e.status = "settled";
       e.result = br;
       e.settledAt = new Date().toISOString();
-      e.pnl = calcSettledPnl(e.amount, e.odds, br, x.backAmount ?? rec.backAmount);
+      // 官方 record.profitAmount 为净盈亏（元，已含赢半/输半/走水），优先使用；缺失才回退 calcSettledPnl
+      const profit = (rec.profitAmount !== undefined && rec.profitAmount !== null && rec.profitAmount !== "")
+        ? Number(rec.profitAmount) : NaN;
+      e.pnl = Number.isFinite(profit)
+        ? +profit.toFixed(2)
+        : calcSettledPnl(e.amount, e.odds, br, x.backAmount ?? rec.backAmount);
       changed = true;
     }
     if (changed) auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
@@ -442,7 +447,7 @@ async function main() {
     if (!cb.ok) {
       appendAudit("CIRCUIT_BREAK", { mode: opts.mode, reasons: cb.reasons, metrics: { ...metrics, seenMids: metrics.seenMids.size } });
       console.log(JSON.stringify({ ok: false, mode: opts.mode, halted: true, reasons: cb.reasons }, null, 2));
-      process.exit(0);
+      return; // 走 finally 释放防重入锁
     }
 
     // 扫描候选（支持 football | nba | all）
@@ -520,7 +525,7 @@ async function main() {
     if (!sized.length) {
       appendAudit("NO_SIGNAL", { mode: opts.mode, scanned: rawCands.length, filtered: filtered.length });
       console.log(JSON.stringify({ ok: true, mode: opts.mode, action: "NO_SIGNAL", scanned: rawCands.length }, null, 2));
-      process.exit(0);
+      return; // 走 finally 释放防重入锁
     }
 
     // SHADOW 模式：写信号并桌面提醒，不自动下单
@@ -535,7 +540,7 @@ async function main() {
       try { require("./ky_toast.cjs").toast("Odds-Lab 影子信号", `发现 ${sized.length} 笔 +EV 候选，请查看 AUTO_SIGNALS.md`); } catch {}
       appendAudit("SHADOW_SIGNALS", { count: sized.length, picks: sized.map((x) => ({ mid: x.mid, ev: x.ev, stake: x.stake })) });
       console.log(JSON.stringify({ ok: true, mode: "shadow", signals: sized.length, file: path.relative(ROOT, SHADOW_OUT) }, null, 2));
-      process.exit(0);
+      return; // 走 finally 释放防重入锁
     }
 
     // PAPER / LIVE：对每个精选候选做 +30s 二次滑点复核后再落单

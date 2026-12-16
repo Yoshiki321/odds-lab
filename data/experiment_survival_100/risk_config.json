@@ -7,9 +7,14 @@
   "noMartingale": true,
   "noRecharge": true,
   "noRaiseLimits": true,
-  "singleMin": 10,
+  "singleMin": 20,
   "singleMax": 1000000,
   "history": [
+    {
+      "at": "2026-12-15T11:05+08:00",
+      "change": "用户指令「实单下注 20起」：单注下限 singleMin 10→20；其余不变（singleMax 1000000 / dailyMaxRisk 100 / maxConcurrentOpenRisk 30 / experimentMaxLoss 100 / initialCapital 100）",
+      "unchanged": "noLeverage/noMartingale/noRecharge/noRaiseLimits 均保持 true；已实现亏损 46.85（截至 12-09 历史订单 44 笔）不随配置重置"
+    },
     {
       "at": "2026-11-20",
       "change": "用户明确指令覆盖：单注下限 10（原无下限/下限2）、单注上限无上限（原 singleMax 2）；noRaiseLimits false→true；当日/累计/未结上限同步放宽到本金级别以允许开干；保留 noLeverage/noMartingale/noRecharge 三把安全锁",

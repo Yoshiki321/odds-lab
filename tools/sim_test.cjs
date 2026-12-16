@@ -155,10 +155,12 @@ t("真实账本隔离", () => {
   assert.doesNotMatch(libSrc, /ledger\.json.{0,80}write|writeFileSync\([^)]*ledger/i);
   const ledgerPath = path.join(__dirname, "..", "data", "experiment_survival_100", "ledger.json");
   const ledger = fs.existsSync(ledgerPath) ? JSON.parse(fs.readFileSync(ledgerPath, "utf8")) : { bets: [] };
-  // 真实账本只允许用户明确批准的 EXP100-REAL-* 实单；模拟金额恒0/SIM不得出现
-  for (const b of ledger.bets) {
-    assert.ok(String(b.decisionId || "").startsWith("EXP100-REAL-"));
-    assert.ok(!(b.amount === 0 || b.amount === "SIM"));
+  // 真实账本兼容两种形态：旧 decisions {bets:[]}（仅 EXP100-REAL-*）与 API 订单重建 {entries:[]}（betNo 主键）；模拟金额恒0/SIM不得出现
+  const ledgerBets = Array.isArray(ledger) ? ledger : (Array.isArray(ledger.entries) ? ledger.entries : (Array.isArray(ledger.bets) ? ledger.bets : []));
+  for (const b of ledgerBets) {
+    if (b.decisionId !== undefined) assert.ok(String(b.decisionId).startsWith("EXP100-REAL-"));
+    else assert.ok(b.betNo && String(b.betNo).length >= 10, `真实账本条目缺少 betNo:${JSON.stringify(b).slice(0, 100)}`);
+    assert.ok(b.amount > 0 && b.amount !== "SIM", "真实账本金额必须为正");
   }
 });
 
@@ -314,9 +316,13 @@ t("账本路径隔离", () => {
   const sim = JSON.parse(fs.readFileSync(simPath, "utf8"));
   assert.ok(Array.isArray(sim.decisions));
   const ledger = fs.existsSync(ledgerPath) ? JSON.parse(fs.readFileSync(ledgerPath, "utf8")) : { bets: [] };
-  // 2026-11-19 起：允许用户明确批准的实单 EXP100-REAL-001；其他写入一律视为混写
-  for (const b of ledger.bets) {
-    assert.ok(b.orderNo && b.decisionId && String(b.decisionId).startsWith("EXP100-REAL-"), `未知真实账本条目:${JSON.stringify(b).slice(0,120)}`);
+  // 2026-11-19 起：允许用户明确批准的实单 EXP100-REAL-001；API 订单重建账本以 betNo/orderNo 标识真实订单；其他写入一律视为混写
+  const ledgerBets17 = Array.isArray(ledger) ? ledger : (Array.isArray(ledger.entries) ? ledger.entries : (Array.isArray(ledger.bets) ? ledger.bets : []));
+  for (const b of ledgerBets17) {
+    const realKey = b.decisionId !== undefined
+      ? (b.orderNo && String(b.decisionId).startsWith("EXP100-REAL-"))
+      : !!(b.betNo && b.orderNo);
+    assert.ok(realKey, `未知真实账本条目:${JSON.stringify(b).slice(0,120)}`);
     assert.ok(b.amount > 0, "真实账本金额必须为正（模拟金额恒0/SIM，与此隔离）");
   }
 });
