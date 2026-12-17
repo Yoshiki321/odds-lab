@@ -117,40 +117,53 @@ async function collectOne(c, m, windowLabel, nowMs) {
   const body = JSON.parse(t1.post || "{}"); body.mid = m.mid;
   const startMs = Date.now();
   let ok = false, reason = null, odds = null, serverMs = null, hash = null, rawText = null, endMs = startMs;
-  try {
-    const r = await fetch(t1.url, { method: t1.method, headers: t1.headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-    rawText = await r.text();
-    endMs = Date.now();
-    const j = JSON.parse(rawText);
-    serverMs = Number(j.ts) || null;
-    if (String(j.code) !== "0000000") {
-      reason = `接口错误 code=${j.code} msg=${j.msg || ""}`;
-    } else {
-      const obj = unwrap(rawText);
-      const mm = (obj.data || [])[0];
-      if (!mm) { reason = "响应无该场"; }
-      else {
-        const groups = ((mm.playData && mm.playData.length ? mm.playData : mm.hpsData) || []).flatMap((x) => x.hps || []);
-        const isNba = m.sport === "nba";
-        const g = groups.find((x) => String(x.hpid) === (isNba ? "37" : "1") || String(x.hpid) === "37");
-        const opts = (g && g.hl && g.hl.ol) || [];
-        const get = (ot) => { const o = opts.find((x) => String(x.ot) === ot); return o ? Number(o.ov) / 100000 : null; };
-        const h = get("1"), d = get("X"), a = get("2");
-        const gAh = groups.find((x) => String(x.hpid) === (isNba ? "39" : "4"));
-        const ahOpts = (gAh && gAh.hl && gAh.hl.ol) || [];
-        const ah = ahOpts.length >= 2 ? { line: gAh.hl.hv || "", h: Number(ahOpts[0].ov) / 100000, a: Number(ahOpts[1].ov) / 100000 } : null;
-        const gOu = groups.find((x) => String(x.hpid) === (isNba ? "38" : "2"));
-        const ouOpts = (gOu && gOu.hl && gOu.hl.ol) || [];
-        const ou = ouOpts.length >= 2 ? { line: gOu.hl.hv || "", over: Number(ouOpts[0].ov) / 100000, under: Number(ouOpts[1].ov) / 100000 } : null;
-        if (isNba) {
-          if (h && a && h > 1 && a > 1) { odds = { sport: "nba", ml: { h, a }, ah, ou }; ok = true; } else reason = "NBA独赢两项缺失";
-        } else {
-          if (h && d && a && h > 1 && d > 1 && a > 1) { odds = { sport: "football", h, d, a, ah, ou }; ok = true; } else reason = "独赢三项缺失";
+  // 高峰时段平台常返回 0401038（当前访问人数过多）：同一次采集内做 1 次带抖动退避的重试，提高主/收盘窗口命中率
+  const MAX_TRIES = 2;
+  const retryDelay = () => new Promise((res) => setTimeout(res, 600 + Math.floor(Math.random() * 700)));
+  for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+    try {
+      const r = await fetch(t1.url, { method: t1.method, headers: t1.headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+      rawText = await r.text();
+      endMs = Date.now();
+      const j = JSON.parse(rawText);
+      serverMs = Number(j.ts) || serverMs;
+      let retryable = false;
+      if (String(j.code) !== "0000000") {
+        reason = `接口错误 code=${j.code} msg=${j.msg || ""}`;
+        retryable = String(j.code) === "0401038" || String(j.code) === "0400500";
+      } else {
+        const obj = unwrap(rawText);
+        const mm = (obj.data || [])[0];
+        if (!mm) { reason = "响应无该场"; retryable = true; }
+        else {
+          const groups = ((mm.playData && mm.playData.length ? mm.playData : mm.hpsData) || []).flatMap((x) => x.hps || []);
+          const isNba = m.sport === "nba";
+          const g = groups.find((x) => String(x.hpid) === (isNba ? "37" : "1") || String(x.hpid) === "37");
+          const opts = (g && g.hl && g.hl.ol) || [];
+          const get = (ot) => { const o = opts.find((x) => String(x.ot) === ot); return o ? Number(o.ov) / 100000 : null; };
+          const h = get("1"), d = get("X"), a = get("2");
+          const gAh = groups.find((x) => String(x.hpid) === (isNba ? "39" : "4"));
+          const ahOpts = (gAh && gAh.hl && gAh.hl.ol) || [];
+          const ah = ahOpts.length >= 2 ? { line: gAh.hl.hv || "", h: Number(ahOpts[0].ov) / 100000, a: Number(ahOpts[1].ov) / 100000 } : null;
+          const gOu = groups.find((x) => String(x.hpid) === (isNba ? "38" : "2"));
+          const ouOpts = (gOu && gOu.hl && gOu.hl.ol) || [];
+          const ou = ouOpts.length >= 2 ? { line: gOu.hl.hv || "", over: Number(ouOpts[0].ov) / 100000, under: Number(ouOpts[1].ov) / 100000 } : null;
+          if (isNba) {
+            if (h && a && h > 1 && a > 1) { odds = { sport: "nba", ml: { h, a }, ah, ou }; ok = true; reason = null; } else { reason = "NBA独赢两项缺失"; retryable = true; }
+          } else {
+            if (h && d && a && h > 1 && d > 1 && a > 1) { odds = { sport: "football", h, d, a, ah, ou }; ok = true; reason = null; } else { reason = "独赢三项缺失"; retryable = true; }
+          }
         }
       }
+      hash = crypto.createHash("sha256").update(rawText).digest("hex");
+      if (!ok && retryable && attempt < MAX_TRIES) { await retryDelay(); continue; }
+      break;
+    } catch (e) {
+      reason = "请求失败: " + e.message; endMs = Date.now();
+      if (attempt < MAX_TRIES) { await retryDelay(); continue; }
+      break;
     }
-    hash = crypto.createHash("sha256").update(rawText).digest("hex");
-  } catch (e) { reason = "请求失败: " + e.message; endMs = Date.now(); }
+  }
 
   const rec = {
     matchId: m.mid, league: m.league, home: m.home, away: m.away,
