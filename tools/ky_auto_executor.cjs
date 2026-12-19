@@ -30,6 +30,7 @@ const { shrunkKelly, scaleConcurrentStakes } = require("./pricing.cjs");
 const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
 const { evaluateFootballQualityGate, DEFAULT_QUALITY_GATE } = require("./ky_ev_scan.cjs");
+const { DEFAULT_SHARP_OPTS } = require("./ky_sharp_scan.cjs");
 const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -77,6 +78,8 @@ function buildDecisionExplain(pick, confirmOdds) {
       kyLine: pick.line ?? null,
       sameLine: !!pick.sameLine,
       sharpMethod: pick.sharpMethod ?? null,
+      kyMarginPct: pick.kyMarginPct ?? null,
+      waterGap: pick.waterGap ?? null,
       modelProb: {
         pWin: pick.pWin ?? null,
         pPush: pick.pPush ?? null,
@@ -301,7 +304,7 @@ async function fetchLiveBalance(c) {
 }
 
 /** +30s 二次滑点复核：重新拉取目标场次实时盘口，校验未封盘、线位未变、赔率未大幅跳水 */
-async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS) {
+async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS, { maxKyMargin = null } = {}) {
   if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
   const t = c && c.templates && c.templates.getMatchBaseInfoByOddsPB;
   if (!t || !t.url) return { ok: false, reason: "缺少赔率复核模板" };
@@ -325,7 +328,14 @@ async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS) {
     if (!Number.isFinite(curOdds) || curOdds <= 1 || pick.odds - curOdds > 0.08) {
       return { ok: false, reason: `复核时赔率跳水(${pick.odds} -> ${curOdds})` };
     }
-    return { ok: true, confirmOdds: curOdds, rawLine: String(g.hl.hv || "") };
+    const oppOpt = g.hl.ol.find((x) => String(x.ot) !== ot && Number(x.ov) > 1e5);
+    const curOppOdds = oppOpt ? Number(oppOpt.ov) / 1e5 : null;
+    const confirmMargin = curOppOdds ? 1 / curOdds + 1 / curOppOdds - 1 : null;
+    const confirmMarginPct = confirmMargin !== null ? +(confirmMargin * 100).toFixed(2) : null;
+    if (confirmMargin !== null && Number.isFinite(maxKyMargin) && confirmMargin > maxKyMargin + 1e-9) {
+      return { ok: false, reason: `复核时水钱扩大(${confirmMarginPct}% > ${(maxKyMargin * 100).toFixed(1)}%)` };
+    }
+    return { ok: true, confirmOdds: curOdds, confirmMarginPct, rawLine: String(g.hl.hv || "") };
   } catch (e) {
     return { ok: false, reason: "复核请求失败: " + e.message };
   }
@@ -395,6 +405,8 @@ function parseCliArgs(argv) {
     minEv: Number(getVal("--min-ev", "0.03")),
     maxLine: Number(getVal("--max-line", String(DEFAULT_QUALITY_GATE.maxAbsLine))),
     maxFitErr: Number(getVal("--max-fit-err", String(DEFAULT_QUALITY_GATE.maxFitErr))),
+    maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
+    maxWaterGap: getVal("--max-water-gap", "") ? Number(getVal("--max-water-gap", "")) : DEFAULT_SHARP_OPTS.maxWaterGap,
     tierOnly: argv.includes("--tier-only"),
     noWait: argv.includes("--no-wait"),
   };
@@ -474,7 +486,16 @@ async function main() {
     };
     if (opts.strategy === "sharp") {
       try {
-        const sharpArgs = [path.join(__dirname, "ky_sharp_scan.cjs"), "--sport", opts.sport, "--hours", String(opts.hours), "--min-ev", String(opts.minEv)];
+        const sharpArgs = [
+          path.join(__dirname, "ky_sharp_scan.cjs"),
+          "--sport", opts.sport,
+          "--hours", String(opts.hours),
+          "--min-ev", String(opts.minEv),
+          "--max-margin", String(opts.maxKyMargin),
+        ];
+        if (Number.isFinite(opts.maxWaterGap) && opts.maxWaterGap > 0) {
+          sharpArgs.push("--max-water-gap", String(opts.maxWaterGap));
+        }
         if (opts.sharpFile) sharpArgs.push("--sharp-file", opts.sharpFile);
         const scanOut = cp.execFileSync(process.execPath, sharpArgs, { timeout: 280000, encoding: "utf8" });
         for (const line of scanOut.split(/\r?\n/)) {
@@ -498,6 +519,10 @@ async function main() {
       if (!(r.ev >= opts.minEv * 100)) return false;
       if (!(r.odds >= 1.50 && r.odds <= 3.00)) return false;
       if (!Number.isFinite(r.line)) return false;
+      if (r.strategy === "sharp" && Number.isFinite(r.kyMarginPct) && Number.isFinite(opts.maxKyMargin) && r.kyMarginPct > opts.maxKyMargin * 100 + 1e-6) {
+        appendAudit("SHARP_MARGIN_REJECT", { mid: r.mid, league: r.league, line: r.line, ev: r.ev, kyMarginPct: r.kyMarginPct });
+        return false;
+      }
       if (r.sport !== "nba" && r.strategy !== "sharp") {
         const q = evaluateFootballQualityGate(r, {
           maxAbsLine: opts.maxLine,
@@ -546,7 +571,7 @@ async function main() {
     // PAPER / LIVE：对每个精选候选做 +30s 二次滑点复核后再落单
     const executed = [];
     for (const pick of sized) {
-      const slip = await confirmOddsSlippage(cred, pick, opts.noWait ? 0 : SLIPPAGE_WAIT_MS);
+      const slip = await confirmOddsSlippage(cred, pick, opts.noWait ? 0 : SLIPPAGE_WAIT_MS, { maxKyMargin: pick.strategy === "sharp" ? opts.maxKyMargin : null });
       if (!slip.ok) {
         appendAudit("SLIPPAGE_REJECT", { mode: opts.mode, mid: pick.mid, reason: slip.reason });
         continue;

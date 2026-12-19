@@ -109,6 +109,7 @@ const DEFAULT_SHARP_OPTS = {
   maxKyMargin: 0.05,       // 开云两项盘口水钱硬门禁 <= 5.0%（797对实测：>=4.5%后CLV断崖恶化）
   lowOddsThreshold: 1.78,  // 低水侧尾险门槛（797对实测：<1.78低水侧盲买均值CLV -7%~-9.5%）
   lowOddsEvPremium: 0.01,  // 低水侧(<1.78)额外叠加 +1.0% 净EV缓冲（有效门槛 3.5%）
+  maxWaterGap: null,       // 可选严格护栏（如 0.30）：开启后硬拦截低水侧 |oppOdds-odds| >= maxWaterGap
   maxSharpAgeSec: 300,     // 实时 API 尖盘时效上限 5 分钟（离线文件模式自动放宽）
   crossLineHaircutFb: 0.008,  // 足球跨线映射扣除 0.8% 模型不确定性折扣
   crossLineHaircutNba: 0.005, // NBA 跨线映射扣除 0.5% 折扣
@@ -336,15 +337,19 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     return reject(`开云赔率越界(${odds} 不在 [${cfg.minOdds}, ${cfg.maxOdds}])`);
   }
 
-  // 开云两项盘口水钱硬门禁（若传入 kyMargin 或 oppOdds 则强制校验）
+  // 开云两项盘口水钱硬门禁 + 水位差计算（若传入 kyMargin 或 oppOdds 则强制校验）
   let kyMargin = null;
+  let waterGap = null;
+  let isLowWaterSide = null;
+  const oppVal = kyOffer.oppOdds !== undefined && kyOffer.oppOdds !== null ? Number(kyOffer.oppOdds) : NaN;
+  if (Number.isFinite(oppVal) && oppVal > 1.0) {
+    waterGap = +Math.abs(oppVal - odds).toFixed(4);
+    isLowWaterSide = odds < oppVal;
+  }
   if (kyOffer.kyMargin !== undefined && kyOffer.kyMargin !== null && Number.isFinite(Number(kyOffer.kyMargin))) {
     kyMargin = Number(kyOffer.kyMargin);
-  } else if (kyOffer.oppOdds !== undefined && kyOffer.oppOdds !== null) {
-    const opp = Number(kyOffer.oppOdds);
-    if (Number.isFinite(opp) && opp > 1.0) {
-      kyMargin = 1 / odds + 1 / opp - 1;
-    }
+  } else if (Number.isFinite(oppVal) && oppVal > 1.0) {
+    kyMargin = 1 / odds + 1 / oppVal - 1;
   }
   const kyMarginPct = kyMargin !== null ? +(kyMargin * 100).toFixed(2) : null;
   if (kyMargin !== null && Number.isFinite(cfg.maxKyMargin) && kyMargin > cfg.maxKyMargin + 1e-9) {
@@ -353,6 +358,24 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
       reason: `开云盘口水钱过高(${(kyMargin * 100).toFixed(2)}% > ${(cfg.maxKyMargin * 100).toFixed(1)}%)`,
       ev: null,
       kyMarginPct,
+      waterGap,
+    };
+  }
+  if (
+    waterGap !== null &&
+    isLowWaterSide === true &&
+    cfg.maxWaterGap !== null &&
+    cfg.maxWaterGap !== undefined &&
+    Number.isFinite(Number(cfg.maxWaterGap)) &&
+    Number(cfg.maxWaterGap) > 0 &&
+    waterGap >= Number(cfg.maxWaterGap) - 1e-9
+  ) {
+    return {
+      ok: false,
+      reason: `开云极端低水山顶拦截(gap=${waterGap.toFixed(2)} >= ${Number(cfg.maxWaterGap).toFixed(2)})`,
+      ev: null,
+      kyMarginPct,
+      waterGap,
     };
   }
 
@@ -528,6 +551,7 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
       sharpLine,
       method,
       kyMarginPct,
+      waterGap,
       effectiveMinEvPct,
     };
   }
@@ -545,6 +569,7 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     sharpLine,
     method,
     kyMarginPct,
+    waterGap,
     effectiveMinEvPct,
   };
 }
@@ -676,6 +701,7 @@ function parseCliArgs(argv) {
     hours: Number(getVal("--hours", posNums[0] || "12")),
     minEv: Number(getVal("--min-ev", posNums[1] || String(DEFAULT_SHARP_OPTS.minEv))),
     maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
+    maxWaterGap: getVal("--max-water-gap", "") ? Number(getVal("--max-water-gap", "")) : DEFAULT_SHARP_OPTS.maxWaterGap,
     sharpFile: getVal("--sharp-file", ""),
     fullMarkets: argv.includes("--full-markets"),
     cacheTtlSec: Number(getVal("--cache-ttl", "300")),
@@ -796,13 +822,14 @@ async function main() {
           const res = evaluateCrossBookEdge(
             { sport: sp, market: sp === "nba" ? "spread" : "ah", side, line: kyLine, odds, oppOdds },
             sharpRef,
-            { minEv: opts.minEv, maxKyMargin: opts.maxKyMargin, nowMs: now }
+            { minEv: opts.minEv, maxKyMargin: opts.maxKyMargin, maxWaterGap: opts.maxWaterGap, nowMs: now }
           );
           // 全量评估落盘（含负 EV 与被拒原因），用于后续门槛校准/回测，零额外 API 消耗
           diagRows.push({
             at: diagAt, mid: String(m.mid), sport: sp, league: String(base.tnjc || m.tnjc || ""),
             home: m.mhn, away: m.man, kickoff, side, line: kyLine, rawLine: String(hc.hl.hv || ""),
-            odds: +odds.toFixed(3), kyMarginPct: res.kyMarginPct ?? null,
+            odds: +odds.toFixed(3), oppOdds: oppOdds ? +oppOdds.toFixed(3) : null,
+            kyMarginPct: res.kyMarginPct ?? null, waterGap: res.waterGap ?? null,
             sharpBook: res.sharpBook || sharpRef.sharpBook || null,
             sharpLine: res.sharpLine ?? (sharpRef.spread ? sharpRef.spread.line : (sharpRef.total ? sharpRef.total.line : null)),
             method: res.method || null, ok: !!res.ok, evPct: res.ev ?? null, rawEvPct: res.rawEvPct ?? null,
@@ -822,7 +849,9 @@ async function main() {
               rawLine: String(hc.hl.hv || ""),
               side,
               odds: +odds.toFixed(2),
+              oppOdds: oppOdds ? +oppOdds.toFixed(2) : null,
               kyMarginPct: res.kyMarginPct ?? null,
+              waterGap: res.waterGap ?? null,
               pWin: res.pWin,
               pPush: res.pPush,
               ev: res.ev,

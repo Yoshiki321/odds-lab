@@ -723,4 +723,54 @@ test("跨庄尖盘水钱与低水风控门禁：高水钱(>5%)拦截、低水(<1
   assert.equal(lowOddsPass.effectiveMinEvPct, 3.5);
 });
 
+// 37. Sharp scanner waterGap telemetry, optional maxWaterGap hard-block, & auto-executor passthrough
+test("跨庄尖盘水位差记录、可选极端低水硬拦截与执行器参数透传", () => {
+  const sharpScan = require("./ky_sharp_scan.cjs");
+  const nowMs = Date.now();
+  const sharpEvent = sharpScan.extractSharpFromOddsApiEvent({
+    home_team: "Arsenal",
+    away_team: "Chelsea",
+    commence_time: new Date(nowMs + 2 * 3600e3).toISOString(),
+    bookmakers: [
+      {
+        key: "pinnacle",
+        last_update: new Date(nowMs - 20_000).toISOString(),
+        markets: [
+          { key: "spreads", outcomes: [{ name: "Arsenal", point: -0.5, price: 1.72 }, { name: "Chelsea", point: 0.5, price: 2.24 }] },
+        ],
+      },
+    ],
+  }, "football");
+
+  // 开启 --max-water-gap 0.30 时，低水侧 gap=0.32 必须被硬拦截
+  const blocked = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 1.78, oppOdds: 2.10 },
+    sharpEvent,
+    { minEv: 0.02, maxWaterGap: 0.30, nowMs }
+  );
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.reason.includes("开云极端低水山顶拦截"));
+  assert.equal(blocked.waterGap, 0.32);
+
+  // 高水逆向侧即使 gap=0.72 也不触发低水山顶拦截
+  const highSide = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "客", line: -0.5, odds: 2.38, oppOdds: 1.66 },
+    sharpEvent,
+    { minEv: 0.02, maxWaterGap: 0.30, nowMs }
+  );
+  assert.equal(highSide.ok, true);
+  assert.equal(highSide.waterGap, 0.72);
+
+  // 执行器 CLI 透传 --max-margin / --max-water-gap 且决策解释保留 kyMarginPct / waterGap
+  const cli = autoExec.parseCliArgs(["--mode", "shadow", "--strategy", "sharp", "--max-margin", "0.045", "--max-water-gap", "0.30"]);
+  assert.equal(cli.maxKyMargin, 0.045);
+  assert.equal(cli.maxWaterGap, 0.30);
+  const ex = autoExec.buildDecisionExplain({
+    strategy: "sharp", sport: "football", sharpBook: "pinnacle", sharpLine: -0.5, line: -0.5,
+    sameLine: true, kyMarginPct: 3.12, waterGap: 0.08, pWin: 0.56, pPush: 0, ev: 4.5, kellyFrac: 0.01, odds: 1.90,
+  }, 1.90);
+  assert.equal(ex.kyMarginPct, 3.12);
+  assert.equal(ex.waterGap, 0.08);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);
