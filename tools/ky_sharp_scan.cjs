@@ -702,6 +702,8 @@ async function main() {
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
   const diagRows = [];
+  const skipRows = [];
+  const skipStats = {};
   const alignStats = {};
   const diagAt = new Date().toISOString();
   let matchedCount = 0;
@@ -715,6 +717,17 @@ async function main() {
     if (al.status !== "matched") continue;
     matchedCount++;
     const sharpRef = al.match;
+    const kickoffFallback = new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+    // 对齐成功但未能评估的场次也落盘（如接口失败/盘口暂挂/无目标玩法），便于解释“影子有信号、实单无候选”
+    const skip = (reason) => {
+      skipStats[reason] = (skipStats[reason] || 0) + 1;
+      skipRows.push({
+        at: diagAt, mid: String(m.mid), sport: sp, home: m.mhn, away: m.man, kickoff: kickoffFallback,
+        sharpBook: sharpRef.sharpBook || null,
+        sharpLine: sharpRef.spread ? sharpRef.spread.line : (sharpRef.total ? sharpRef.total.line : null),
+        reason,
+      });
+    };
 
     let base;
     try {
@@ -722,9 +735,10 @@ async function main() {
       const dd = unwrapKy(await httpsPost(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers));
       base = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
     } catch {
+      skip("match_base_fetch_error");
       continue;
     }
-    if (!base || !base.mgt) continue;
+    if (!base || !base.mgt) { skip("match_base_empty"); continue; }
 
     const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
     const kickoff = new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
@@ -732,9 +746,15 @@ async function main() {
     // 提取开云对应让球/让分主盘（足球 hpid=4, NBA hpid=39）
     const wantedHpid = sp === "nba" ? "39" : "4";
     const hc = groups.find((g) => String(g.hpid) === wantedHpid);
-    if (hc && hc.hl && Array.isArray(hc.hl.ol)) {
+    if (!hc) {
+      skip("no_hpid_group");
+    } else if (!hc.hl || !Array.isArray(hc.hl.ol) || !hc.hl.ol.length) {
+      skip("no_handicap_options");
+    } else {
       const kyLine = parseKaiyunLine(hc.hl.hv);
-      if (Number.isFinite(kyLine)) {
+      if (!Number.isFinite(kyLine)) {
+        skip("invalid_line");
+      } else {
         for (const o of hc.hl.ol) {
           const odds = Number(o.ov) / 1e5;
           const side = String(o.ot) === "1" ? "主" : "客";
@@ -790,9 +810,10 @@ async function main() {
       type: "summary", at: diagAt, source: sharpData.source, sport: opts.sport, hours: opts.hours, minEv: opts.minEv,
       activeLeagues: (sharpData.activeLeagues || []).length, sharpEvents: sharpData.events.length, futureMatches: fut.length,
       alignStats, aligned: matchedCount, evaluatedOffers: diagRows.length, candidates: rows.length,
+      skippedAligned: skipRows.length, skipStats,
       creditsUsed: sharpData.creditsUsed ?? 0, creditsRemaining: sharpData.creditsRemaining ?? null, cacheHits: sharpData.cacheHits ?? 0,
     };
-    fs.appendFileSync(evalFile, [summary, ...diagRows.map((r) => ({ type: "edge", ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
+    fs.appendFileSync(evalFile, [summary, ...diagRows.map((r) => ({ type: "edge", ...r })), ...skipRows.map((r) => ({ type: "skip", ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
 
   rows.sort((a, b) => b.ev - a.ev);

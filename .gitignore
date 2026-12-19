@@ -67,3 +67,6 @@ app/config/db.json
 *.bak-*
 __pycache__/
 data/free_sources/
+
+# ---- 共享遥测导出暂存（本地运行态） ----
+data/shared_telemetry/

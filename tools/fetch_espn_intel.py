@@ -16,6 +16,7 @@ tools/fetch_espn_intel.py — 免费免 Key 抓取 ESPN 足球首发/近5场战�
 import argparse
 import json
 import os
+import time
 import urllib.request
 from datetime import datetime, timezone
 
@@ -23,10 +24,19 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 BASE = "https://site.api.espn.com/apis/site/v2/sports"
 
 
-def get_json(url: str, timeout: int = 12) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8", errors="replace"))
+def get_json(url: str, timeout: int = 12, retries: int = 3) -> dict:
+    """ESPN 偶发 403/超时：短退避重试，降低定时任务因上游抖动失败的概率。"""
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8", errors="replace"))
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(0.8 * attempt)
+    raise last_err
 
 
 def extract_injuries(summary: dict):
