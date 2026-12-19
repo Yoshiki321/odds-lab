@@ -671,4 +671,56 @@ test("跨庄尖盘按需省点预筛：仅提取有正赛的联赛key，过滤�
   assert.deepEqual(detectActiveOddsApiSports([{ csid: "1", tnjc: "英伊北甲" }], "all"), []);
 });
 
+// 36. Sharp scanner empirical guardrails (797-pair CLV audit): Kaiyun margin cap & low-odds EV premium
+test("跨庄尖盘水钱与低水风控门禁：高水钱(>5%)拦截、低水(<1.78)叠加+1%净EV门槛", () => {
+  const sharpScan = require("./ky_sharp_scan.cjs");
+  const nowMs = Date.now();
+  const sharpEvent = sharpScan.extractSharpFromOddsApiEvent({
+    home_team: "Inter",
+    away_team: "Napoli",
+    commence_time: new Date(nowMs + 2 * 3600e3).toISOString(),
+    bookmakers: [
+      {
+        key: "pinnacle",
+        last_update: new Date(nowMs - 20_000).toISOString(),
+        markets: [
+          // 主队公允概率约 0.598（对应公平赔率 ~1.67）
+          { key: "spreads", outcomes: [{ name: "Inter", point: -0.5, price: 1.64 }, { name: "Napoli", point: 0.5, price: 2.38 }] },
+        ],
+      },
+    ],
+  }, "football");
+  assert.ok(sharpEvent && sharpEvent.spread);
+
+  // 1) 开云高水钱盘口（1/1.94 + 1/1.80 - 1 = 7.10% > 5.0%）必须被硬拦截
+  const highMargin = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 1.94, oppOdds: 1.80 },
+    sharpEvent,
+    { minEv: 0.025, nowMs }
+  );
+  assert.equal(highMargin.ok, false);
+  assert.ok(highMargin.reason.includes("开云盘口水钱过高"));
+  assert.ok(highMargin.kyMarginPct > 5.0);
+
+  // 2) 低水侧（< 1.78）：@1.72 相对 ~0.598 胜率净EV约 +2.8%，超过常规 2.5% 但低于低水加严门槛 3.5%，应被拦截
+  const lowOddsBlocked = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 1.72, oppOdds: 2.25 },
+    sharpEvent,
+    { minEv: 0.025, nowMs }
+  );
+  assert.equal(lowOddsBlocked.ok, false);
+  assert.ok(lowOddsBlocked.reason.includes("低水加严"));
+  assert.equal(lowOddsBlocked.effectiveMinEvPct, 3.5);
+
+  // 3) 低水侧当净EV达到 >= 3.5% 且水钱 <= 5% 时放行（@1.75 净EV约 +4.6%，水钱 1/1.75+1/2.18-1 = 3.02%）
+  const lowOddsPass = sharpScan.evaluateCrossBookEdge(
+    { sport: "football", market: "ah", side: "主", line: -0.5, odds: 1.75, oppOdds: 2.18 },
+    sharpEvent,
+    { minEv: 0.025, nowMs }
+  );
+  assert.equal(lowOddsPass.ok, true);
+  assert.ok(lowOddsPass.kyMarginPct <= 5.0);
+  assert.equal(lowOddsPass.effectiveMinEvPct, 3.5);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

@@ -106,6 +106,9 @@ const DEFAULT_SHARP_OPTS = {
   maxEvSanity: 0.18,       // > +18% 视为坏点/主客反挂/封盘残影，直接拦截
   minOdds: 1.45,
   maxOdds: 5.50,
+  maxKyMargin: 0.05,       // 开云两项盘口水钱硬门禁 <= 5.0%（797对实测：>=4.5%后CLV断崖恶化）
+  lowOddsThreshold: 1.78,  // 低水侧尾险门槛（797对实测：<1.78低水侧盲买均值CLV -7%~-9.5%）
+  lowOddsEvPremium: 0.01,  // 低水侧(<1.78)额外叠加 +1.0% 净EV缓冲（有效门槛 3.5%）
   maxSharpAgeSec: 300,     // 实时 API 尖盘时效上限 5 分钟（离线文件模式自动放宽）
   crossLineHaircutFb: 0.008,  // 足球跨线映射扣除 0.8% 模型不确定性折扣
   crossLineHaircutNba: 0.005, // NBA 跨线映射扣除 0.5% 折扣
@@ -333,6 +336,26 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     return reject(`开云赔率越界(${odds} 不在 [${cfg.minOdds}, ${cfg.maxOdds}])`);
   }
 
+  // 开云两项盘口水钱硬门禁（若传入 kyMargin 或 oppOdds 则强制校验）
+  let kyMargin = null;
+  if (kyOffer.kyMargin !== undefined && kyOffer.kyMargin !== null && Number.isFinite(Number(kyOffer.kyMargin))) {
+    kyMargin = Number(kyOffer.kyMargin);
+  } else if (kyOffer.oppOdds !== undefined && kyOffer.oppOdds !== null) {
+    const opp = Number(kyOffer.oppOdds);
+    if (Number.isFinite(opp) && opp > 1.0) {
+      kyMargin = 1 / odds + 1 / opp - 1;
+    }
+  }
+  const kyMarginPct = kyMargin !== null ? +(kyMargin * 100).toFixed(2) : null;
+  if (kyMargin !== null && Number.isFinite(cfg.maxKyMargin) && kyMargin > cfg.maxKyMargin + 1e-9) {
+    return {
+      ok: false,
+      reason: `开云盘口水钱过高(${(kyMargin * 100).toFixed(2)}% > ${(cfg.maxKyMargin * 100).toFixed(1)}%)`,
+      ev: null,
+      kyMarginPct,
+    };
+  }
+
   // 实时尖盘时效校验
   const nowMs = Number(opts.nowMs || Date.now());
   if (sharpRef.isLiveFeed && Number.isFinite(sharpRef.updatedAtMs)) {
@@ -488,10 +511,15 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
       method,
     };
   }
-  if (netEv < cfg.minEv) {
+  const isLowOdds = Number.isFinite(cfg.lowOddsThreshold) && odds < cfg.lowOddsThreshold;
+  const effectiveMinEv = cfg.minEv + (isLowOdds && Number.isFinite(cfg.lowOddsEvPremium) ? cfg.lowOddsEvPremium : 0);
+  const effectiveMinEvPct = +(effectiveMinEv * 100).toFixed(2);
+
+  if (netEv < effectiveMinEv) {
+    const lowTag = isLowOdds && cfg.lowOddsEvPremium > 0 ? "，低水加严" : "";
     return {
       ok: false,
-      reason: `净EV不足(${(netEv * 100).toFixed(2)}% < ${(cfg.minEv * 100).toFixed(1)}%)`,
+      reason: `净EV不足(${(netEv * 100).toFixed(2)}% < ${(effectiveMinEv * 100).toFixed(1)}%${lowTag})`,
       ev: +(netEv * 100).toFixed(2),
       pWin: +pWin.toFixed(4),
       pPush: +pPush.toFixed(4),
@@ -499,6 +527,8 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
       sharpBook,
       sharpLine,
       method,
+      kyMarginPct,
+      effectiveMinEvPct,
     };
   }
 
@@ -514,6 +544,8 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     sharpBook,
     sharpLine,
     method,
+    kyMarginPct,
+    effectiveMinEvPct,
   };
 }
 
@@ -643,6 +675,7 @@ function parseCliArgs(argv) {
     sport: String(getVal("--sport", "all")).toLowerCase(),
     hours: Number(getVal("--hours", posNums[0] || "12")),
     minEv: Number(getVal("--min-ev", posNums[1] || String(DEFAULT_SHARP_OPTS.minEv))),
+    maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
     sharpFile: getVal("--sharp-file", ""),
     fullMarkets: argv.includes("--full-markets"),
     cacheTtlSec: Number(getVal("--cache-ttl", "300")),
@@ -757,21 +790,24 @@ async function main() {
       } else {
         for (const o of hc.hl.ol) {
           const odds = Number(o.ov) / 1e5;
+          const opp = hc.hl.ol.find((x) => x !== o && Number(x.ov) > 1e5);
+          const oppOdds = opp ? Number(opp.ov) / 1e5 : null;
           const side = String(o.ot) === "1" ? "主" : "客";
           const res = evaluateCrossBookEdge(
-            { sport: sp, market: sp === "nba" ? "spread" : "ah", side, line: kyLine, odds },
+            { sport: sp, market: sp === "nba" ? "spread" : "ah", side, line: kyLine, odds, oppOdds },
             sharpRef,
-            { minEv: opts.minEv, nowMs: now }
+            { minEv: opts.minEv, maxKyMargin: opts.maxKyMargin, nowMs: now }
           );
           // 全量评估落盘（含负 EV 与被拒原因），用于后续门槛校准/回测，零额外 API 消耗
           diagRows.push({
             at: diagAt, mid: String(m.mid), sport: sp, league: String(base.tnjc || m.tnjc || ""),
             home: m.mhn, away: m.man, kickoff, side, line: kyLine, rawLine: String(hc.hl.hv || ""),
-            odds: +odds.toFixed(3), sharpBook: res.sharpBook || sharpRef.sharpBook || null,
+            odds: +odds.toFixed(3), kyMarginPct: res.kyMarginPct ?? null,
+            sharpBook: res.sharpBook || sharpRef.sharpBook || null,
             sharpLine: res.sharpLine ?? (sharpRef.spread ? sharpRef.spread.line : (sharpRef.total ? sharpRef.total.line : null)),
             method: res.method || null, ok: !!res.ok, evPct: res.ev ?? null, rawEvPct: res.rawEvPct ?? null,
             pWin: res.pWin ?? null, pPush: res.pPush ?? null, sameLine: res.sameLine ?? null,
-            reason: res.reason || null, minEv: opts.minEv,
+            reason: res.reason || null, minEv: opts.minEv, effectiveMinEvPct: res.effectiveMinEvPct ?? null,
           });
           if (res.ok) {
             rows.push({
@@ -786,6 +822,7 @@ async function main() {
               rawLine: String(hc.hl.hv || ""),
               side,
               odds: +odds.toFixed(2),
+              kyMarginPct: res.kyMarginPct ?? null,
               pWin: res.pWin,
               pPush: res.pPush,
               ev: res.ev,
