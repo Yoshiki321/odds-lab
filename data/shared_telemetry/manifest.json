@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-20T15:15:05.785Z",
-  "dateBJ": "2026-12-20",
-  "pairs": 1401,
+  "generatedAt": "2026-12-21T18:14:31.294Z",
+  "dateBJ": "2026-12-22",
+  "pairs": 1644,
   "counts": {
-    "mainOk": 1672,
-    "auxOk": 1668,
-    "closingOk": 1456,
-    "missing": 64
+    "mainOk": 1911,
+    "auxOk": 1911,
+    "closingOk": 1712,
+    "missing": 80
   },
   "note": "脱敏共享数据清单"
 }
