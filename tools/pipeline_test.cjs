@@ -773,4 +773,36 @@ test("跨庄尖盘水位差记录、可选极端低水硬拦截与执行器参�
   assert.equal(ex.waterGap, 0.08);
 });
 
+// 38. Sharp strategy pre-match time window alignment (15min floor vs model 30min floor)
+test("跨庄策略赛前时间窗对齐：sharp默认15min放行29.9min临场信号，model保持30min", () => {
+  const gate = require("./ky_signal_gate.cjs");
+  const cliSharp = autoExec.parseCliArgs(["--mode", "live", "--strategy", "sharp"]);
+  assert.equal(cliSharp.minRemainMin, 15);
+
+  const cliModel = autoExec.parseCliArgs(["--mode", "paper", "--strategy", "model"]);
+  assert.equal(cliModel.minRemainMin, 30);
+
+  const cliCustom = autoExec.parseCliArgs(["--mode", "shadow", "--strategy", "sharp", "--min-remain-min", "20"]);
+  assert.equal(cliCustom.minRemainMin, 20);
+
+  // 复现 12-21 07:30:05 老鹰 vs 雷霆（距 08:00 开赛 29.9min）：sharp 15min 窗口应放行，model 30min 窗口拦截
+  const now = Date.now();
+  const model = { verified: true, generatedAt: now - 60_000, oosBeatsBaseline: true };
+  const cand = {
+    kickoffMs: now + 29.9 * 60_000,
+    predictMs: now,
+    modelProb: 0.57,
+    odds: 1.84,
+    confirmOdds30s: 1.84,
+    kyLine: -1.5,
+    jcLine: -1.5,
+  };
+  const res30 = gate.evaluateSignalGate({ model, candidate: cand, nowMs: now, minEv: 0.025, minRemainMin: 30 });
+  assert.equal(res30.isSignal, false);
+  assert.ok(res30.reasons.some((r) => r.includes("[30min, 8h]")));
+
+  const res15 = gate.evaluateSignalGate({ model, candidate: cand, nowMs: now, minEv: 0.025, minRemainMin: 15 });
+  assert.equal(res15.isSignal, true, `15min窗口应放行29.9min临场信号: ${res15.reasons.join("; ")}`);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

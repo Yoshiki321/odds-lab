@@ -396,13 +396,16 @@ function parseCliArgs(argv) {
     const idx = argv.indexOf(flag);
     return idx >= 0 && argv[idx + 1] ? argv[idx + 1] : dflt;
   };
+  const strategy = String(getVal("--strategy", "model")).toLowerCase();
+  const defaultMinRemain = strategy === "sharp" ? 15 : 30;
   return {
     mode: String(getVal("--mode", "paper")).toLowerCase(),
     sport: String(getVal("--sport", "football")).toLowerCase(),
-    strategy: String(getVal("--strategy", "model")).toLowerCase(),
+    strategy,
     sharpFile: getVal("--sharp-file", ""),
     hours: Number(getVal("--hours", "6")),
     minEv: Number(getVal("--min-ev", "0.03")),
+    minRemainMin: Number(getVal("--min-remain-min", String(defaultMinRemain))),
     maxLine: Number(getVal("--max-line", String(DEFAULT_QUALITY_GATE.maxAbsLine))),
     maxFitErr: Number(getVal("--max-fit-err", String(DEFAULT_QUALITY_GATE.maxFitErr))),
     maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
@@ -538,7 +541,11 @@ async function main() {
       const kMs = Date.parse(String(r.kickoff).replace(" ", "T") + ":00+08:00");
       if (!Number.isFinite(kMs)) return false;
       const remainMin = (kMs - nowMs) / 60000;
-      return remainMin >= 30 && remainMin <= 480;
+      if (remainMin < opts.minRemainMin || remainMin > 480) {
+        appendAudit("TIME_WINDOW_REJECT", { mid: r.mid, kickoff: r.kickoff, remainMin: +remainMin.toFixed(2), minRemainMin: opts.minRemainMin });
+        return false;
+      }
+      return true;
     });
 
     const sized = sizeCandidates(filtered, {
@@ -602,6 +609,7 @@ async function main() {
           },
           nowMs: Date.now(),
           minEv: opts.minEv,
+          minRemainMin: opts.minRemainMin,
         });
         if (!gate.isSignal) {
           appendAudit("GATE_REJECT", { mode: opts.mode, mid: pick.mid, reasons: gate.reasons });

@@ -33,7 +33,7 @@ const finite = (x) => typeof x === "number" && Number.isFinite(x);
  * 纯函数五门禁校验
  * @param {object} ctx { model, candidate, nowMs, minEv }
  */
-function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFAULT_MIN_EV }) {
+function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFAULT_MIN_EV, minRemainMin = 30 }) {
   const reasons = [];
   let ev = null;
   let kellyFrac = 0;
@@ -80,8 +80,10 @@ function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFA
       const refNow = finite(predictMs) ? predictMs : nowMs;
       if (refNow >= kickoffMs) reasons.push("预测时刻不早于开赛时间");
       const remainMs = kickoffMs - nowMs;
-      if (remainMs < WIN_MIN || remainMs > WIN_MAX) {
-        reasons.push(`距开赛 ${(remainMs / 60000).toFixed(1)}min，不在 [30min, 8h] 时间窗内`);
+      const effMinMs = Number.isFinite(minRemainMin) && minRemainMin > 0 ? minRemainMin * 60000 : WIN_MIN;
+      const effMinLabel = Math.round(effMinMs / 60000);
+      if (remainMs < effMinMs || remainMs > WIN_MAX) {
+        reasons.push(`距开赛 ${(remainMs / 60000).toFixed(1)}min，不在 [${effMinLabel}min, 8h] 时间窗内`);
       }
     }
 
