@@ -39,12 +39,13 @@ function resolveBetLeg(b: BetRow, leg: any, fin: FinalResult): { market: Market;
   const home = String(leg?.home || '');
   const away = String(leg?.away || '');
   const market = normalizeMarket({ market: leg?.market, settleMarket: b.settleMarket, pick });
-  if (!market) return null;
+  if (!market || (b.settleMarket === '欧亚改投结算' && market !== 'AH')) return null;
   const side = normalizeSide(market, String(leg?.side || pick), home, away);
   if (!side) return null;
 
   if (market === 'AH' || market === 'OU') {
-    let line: number | null = Number.isFinite(Number(leg?.line)) ? Number(leg.line) : null;
+    if ('line' in leg && (leg.line == null || String(leg.line).trim() === '' || !Number.isFinite(Number(leg.line)))) return null;
+    let line: number | null = 'line' in leg ? Number(leg.line) : null;
     if (line == null) {
       const pickLine = parsePickLine(pick);
       if (pickLine == null) return null;

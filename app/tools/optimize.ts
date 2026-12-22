@@ -30,6 +30,8 @@ type Sample = {
   pred: 'H' | 'A';
   odds: number;
   result: 'H' | 'D' | 'A';
+  total: number;
+  band: string;
   dims: Record<DimKey, { score: number; max: number }>;
 };
 
@@ -96,11 +98,11 @@ async function loadSamples(): Promise<Sample[]> {
   const rows = (await query(`
     SELECT DISTINCT ON (s.match_id)
            m.match_date::text AS date, s.match_id, s.market, s.pred, s.odds,
-           s.score, r.had, r.hhad
+           s.score, s.total, s.band, r.had, r.hhad
       FROM score_snapshots s
       JOIN matches m ON m.match_id = s.match_id
       JOIN results r ON r.match_id = s.match_id
-     WHERE s.hours_to_ko > 0
+     WHERE s.snapshot_at < m.kickoff AND s.total IS NOT NULL
        AND s.market IN ('HAD', 'HHAD')
        AND r.had IN ('H', 'D', 'A')
      ORDER BY s.match_id, s.snapshot_at DESC
@@ -114,12 +116,14 @@ async function loadSamples(): Promise<Sample[]> {
     const dims = parseDims(row.score);
     const result = resultOf(market, row.had, row.hhad);
     if ((market !== 'HAD' && market !== 'HHAD') || (pred !== 'H' && pred !== 'A') || odds == null || odds <= 1 || !dims || !result) continue;
-    samples.push({ date: row.date, matchId: row.match_id, market, pred, odds, result, dims });
+    samples.push({ total: Number(row.total), band: String(row.band), date: row.date, matchId: row.match_id, market, pred, odds, result, dims });
   }
   return samples.sort((a, b) => a.date.localeCompare(b.date) || a.matchId.localeCompare(b.matchId) || a.market.localeCompare(b.market));
 }
 
 function weightedScore(sample: Sample, params: Params): number {
+  if (sample.band.includes('弃投·平局')) return -Infinity;
+  if (params.label === 'baseline') return sample.total;
   let total = 0;
   let max = 0;
   for (const key of DIM_KEYS) {
@@ -127,7 +131,8 @@ function weightedScore(sample: Sample, params: Params): number {
     total += sample.dims[key].score * multiplier;
     max += sample.dims[key].max * multiplier;
   }
-  return max > 0 ? (total / max) * 100 : 0;
+  const weighted = max > 0 ? (total / max) * 100 : 0;
+  return sample.band.includes('平局') ? Math.min(47, weighted) : weighted;
 }
 
 function onePnl(sample: Sample): number {

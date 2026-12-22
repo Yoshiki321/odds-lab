@@ -3,6 +3,7 @@
 import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { migrate, query, pool } from '../src/server/db/pool.js';
+import { audit } from '../tools/audit.js';
 import { opBet, bjToday } from '../src/server/ops.js';
 import { settleReal } from '../tools/settle.js';
 import { upsertEuropeanOdds } from '../src/server/db/store.js';
@@ -32,11 +33,11 @@ async function seedMatch(i: number): Promise<{ matchId: string; num: string }> {
     [matchId, TODAY, num, `主队${i}`, `客队${i}`]);
   await query(
     `INSERT INTO scores (match_id, match_date, scan_round, dir, market, pred, odds, total, band)
-     VALUES ($1,$2,1,'客胜','HAD','A',1.50,55,'48-57')`,
+     VALUES ($1,$2,1,'客胜','HAD','A',1.90,55,'48-57')`,
     [matchId, TODAY]);
   await upsertEuropeanOdds(matchId, { home: 5.5, draw: 3.8, away: 1.55 });
-  // 亚盘客水 3.0：押客队时结算价必须用客水（旧代码误用主水）
-  await query(`INSERT INTO odds_history (match_id, market, side, odds) VALUES ($1,'AH','a',3.00)`, [matchId]);
+  await query(`INSERT INTO handicap_odds_history (match_id, market, line, home_odds, away_odds, odds_type)
+    VALUES ($1,'AH',0,1.80,1.90,'spot')`, [matchId]);
   return { matchId, num };
 }
 
@@ -116,6 +117,47 @@ test('赔率缺失的注单不进结算，转人工并保持 open', async () => 
   assert.equal(r.manual, 1);
   const bet = await query(`SELECT status FROM bets WHERE bet_id=1`);
   assert.equal(bet.rows[0].status, 'open', '判不了就必须留在 open，不能猜一个结果');
+});
+
+test('改投只按成交亚盘结算，滑价转负时拒绝，整数线走水退本', async () => {
+  const { matchId, num } = await seedMatch(7);
+  await query("UPDATE matches SET hhad='{\"goalLine\":\"-1\"}' WHERE match_id=$1", [matchId]);
+  await query("UPDATE scores SET market='HHAD',pred='H',odds=1.60 WHERE match_id=$1", [matchId]);
+  await upsertEuropeanOdds(matchId, { home: 1.5, draw: 4, away: 6 });
+  await query("UPDATE handicap_odds_history SET line=-1,home_odds=2.1 WHERE match_id=$1", [matchId]);
+  const req = { confirmed: true, num, pick: '让胜', stake: 50 };
+  assert.equal((await opBet({ ...req, odds: 2.0 }) as {ok: boolean}).ok, false);
+  const placed = await opBet({ ...req, odds: 2.1 }) as {ok: boolean};
+  assert.equal(placed.ok, true, JSON.stringify(placed));
+  const leg = (await query('SELECT legs FROM bets')).rows[0].legs[0];
+  assert.equal(leg.market, 'AH');
+  assert.equal(leg.line, -1);
+  await query("INSERT INTO results(match_id,score,had,hhad) VALUES ($1,'1:0','H','D')", [matchId]);
+  assert.equal((await settleReal()).settled, 1);
+  assert.equal(Number((await query('SELECT cash FROM bankroll')).rows[0].cash), 1000);
+});
+
+test('次日场次也按实际入账日期检查日限额', async () => {
+  const { matchId, num } = await seedMatch(8);
+  const date = (await query("SELECT (match_date+1)::text d FROM matches WHERE match_id=$1", [matchId])).rows[0].d;
+  await query('UPDATE matches SET match_date=$1', [date]);
+  await query('UPDATE scores SET match_date=$1', [date]);
+  await query("INSERT INTO bets(stake,placed_at,status,legs) VALUES (280,now(),'open','[]')");
+  const r = await opBet({ confirmed: true, num, date, pick: '客胜', odds: 1.9, stake: 50 }) as {rejected: string[]};
+  assert.match(r.rejected.join(), /单日累计/);
+});
+
+test('首帧之后的欧赔不能回填，缺少让球赛果不能算输', async () => {
+  await seedMatch(9);
+  await seedMatch(10);
+  await query(`INSERT INTO score_snapshots(match_id,total,odds,market,pred,snapshot_at)
+    VALUES ('T009',55,1.9,'HAD','A',now()-interval '1 hour'),('T010',55,1.9,'HHAD','H',now())`);
+  await query("INSERT INTO results(match_id,score,had) VALUES ('T009','0:1','A'),('T010','1:0','H')");
+  await query("INSERT INTO europe_odds_history(match_id,odds_type,home_odds,draw_odds,away_odds) VALUES ('T009','spot',5,4,1.45)");
+  const report = await audit(false);
+  assert.equal(report.evGate.none.n, 1);
+  assert.equal(report.missingResult, 1);
+  assert.equal(report.settled, 1);
 });
 
 test('并发下单不重复 ID、不超扣现金', async () => {

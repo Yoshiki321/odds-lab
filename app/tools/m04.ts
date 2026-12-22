@@ -1,7 +1,5 @@
-/** M-04: 竞彩负 EV 时，只有欧亚结算价格仍为正 EV 才允许改投。
- *  欧亚结算按亚盘规则：整数让球走盘退本金，EV = p_win×odds + p_push − 1
- *  （竞彩侧让平=输，保持 p×odds−1 不变；半球/quarter 盘无全额走水，沿用旧式）。 */
-import { fairProbForPick, fairPushProb } from './ev-fit.ts';
+/** 改投必须使用亚盘自身的线位及方向报价。 */
+import { fairProbForPick, asianProb } from './ev-fit.ts';
 
 export interface M04Input {
   score: number;
@@ -10,6 +8,7 @@ export interface M04Input {
   side: 'H' | 'A';
   jcOdds: number;
   europe: { home: number; draw: number; away: number } | null;
+  asianLine: number | null;
   settleOdds: number | null;
   hoursToKickoff: number | null;
 }
@@ -41,26 +40,24 @@ export function evaluateM04(i: M04Input): M04Decision {
   const p = fairProbForPick(fair, i.side, i.market, i.line);
   if (p == null) return { eligible: false, reason: '公平概率计算失败', ...noPush };
   const jcEv = p * i.jcOdds - 1;
-  // 亚盘整数盘走盘退本金：EV 加回 p_push；竞彩侧让平=输，不加
-  const push = i.market === 'HHAD' ? fairPushProb(fair, i.line) : null;
-  // 2026-11-19 审计：整数盘 push 不可计算时不得当作 0（会把走水算成输），一律判不可计算
-  if (i.market === 'HHAD' && push == null)
-    return { eligible: false, reason: '走水概率不可计算(拟合失败或非整数盘)', jcEv, settleEv: null, fairProb: p, pushProb: null };
-  const settleEv = valid(i.settleOdds) ? p * i.settleOdds + (push ?? 0) - 1 : null;
-  if (jcEv >= 0) return { eligible: false, reason: '竞彩本身非负EV，无需M-04改投', jcEv, settleEv, fairProb: p, pushProb: push };
+  const ah = asianProb(fair, i.side, i.asianLine);
+  const push = ah?.push ?? null;
+  const settleEv = ah && valid(i.settleOdds) ? ah.win * i.settleOdds + ah.push - 1 : null;
+  if (jcEv > 0) return { eligible: false, reason: '竞彩本身正EV，无需改投', jcEv, settleEv, fairProb: p, pushProb: push };
+  if (!ah) return { eligible: false, reason: '亚盘线位缺失或拟合失败', jcEv, settleEv, fairProb: p, pushProb: null };
   if (settleEv == null) return { eligible: false, reason: '欧亚结算赔率缺失', jcEv, settleEv, fairProb: p, pushProb: push };
-  if (settleEv < 0) return { eligible: false, reason: '欧亚结算仍为负EV', jcEv, settleEv, fairProb: p, pushProb: push };
+  if (settleEv <= 0) return { eligible: false, reason: '欧亚结算仍为负EV', jcEv, settleEv, fairProb: p, pushProb: push };
   return { eligible: true, reason: 'M-04欧亚改投通过', jcEv, settleEv, fairProb: p, pushProb: push };
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('m04.ts')) {
   const d = evaluateM04({ score: 48, line: 0, market: 'HAD', side: 'A', jcOdds: 1.36,
-    europe: { home: 6.5, draw: 4, away: 1.53 }, settleOdds: 1.8, hoursToKickoff: 4 });
+    europe: { home: 6.5, draw: 4, away: 1.53 }, asianLine: 0, settleOdds: 1.8, hoursToKickoff: 4 });
   if (!d.eligible || d.jcEv == null || d.jcEv >= 0 || d.settleEv == null || d.settleEv < 0) throw new Error(JSON.stringify(d));
   console.log(`M-04 self-check OK: jcEV=${((d.jcEv as number) * 100).toFixed(1)}%, settleEV=${((d.settleEv as number) * 100).toFixed(1)}%`);
   // 让+1 亚盘走水回归：旧式 p×odds−1 显示 −23% 关闸，加回走水项后应转正开闸
   const g = evaluateM04({ score: 55, line: 1, market: 'HHAD', side: 'A', jcOdds: 1.75,
-    europe: { home: 3.4, draw: 3.3, away: 2.1 }, settleOdds: 3.9, hoursToKickoff: 4 });
+    europe: { home: 3.4, draw: 3.3, away: 2.1 }, asianLine: 1, settleOdds: 3.9, hoursToKickoff: 4 });
   const legacy = (g.fairProb ?? 0) * 3.9 - 1;
   if (!g.eligible || g.pushProb == null || g.pushProb <= 0 || legacy >= 0 || (g.settleEv ?? -1) < 0)
     throw new Error('M-04 push regression failed: ' + JSON.stringify(g));

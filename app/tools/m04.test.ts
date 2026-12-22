@@ -14,7 +14,7 @@ function eq(a: any, b: any, msg: string) { if (a !== b) throw new Error(`${msg}:
 const base: M04Input = {
   score: 55, line: 1, market: 'HHAD', side: 'A',
   jcOdds: 1.75, europe: { home: 3.4, draw: 3.3, away: 2.1 },
-  settleOdds: 3.9, hoursToKickoff: 4,
+  asianLine: 1, settleOdds: 3.9, hoursToKickoff: 4,
 };
 
 t('分数不足 → 不通过', () => {

@@ -67,7 +67,8 @@ export function normalizeSide(market: Market, pick: string, home = '', away = ''
     return null;
   }
 
-  // AH
+  if (p === 'H' || p === 'home') return 'home';
+  if (p === 'A' || p === 'away') return 'away';
   if (home && p.includes(home)) return 'home';
   if (away && p.includes(away)) return 'away';
   if (/主队|主胜|上盘/.test(p)) return 'home';
@@ -78,22 +79,16 @@ export function normalizeSide(market: Market, pick: string, home = '', away = ''
 /** 从 pick 文本取「被选球队」的让球线（负数 = 该队让球） */
 export function parsePickLine(pick: string): number | null {
   const p = String(pick || '');
-  const signed = p.match(/([+-])(\d+(?:\.\d+)?)/);
-  if (signed) {
-    let v = parseFloat(signed[1] + signed[2]);
-    // 只接受 .0/.25/.5/.75 这类盘口
-    v = Math.round(v * 4) / 4;
-    return v;
-  }
-  const cn = p.match(/(受让|让)\s*(\d+(?:\.(\d+))?)/);
-  if (cn) {
-    const v = parseFloat(cn[2]);
-    return cn[1] === '受让' ? v : -v;
-  }
-  if (/(平手|平手盘)/.test(p)) return 0;
-  const ouLine = p.match(/(大|小)\s*(\d+(?:\.\d+)?)/);
-  if (ouLine) return parseFloat(ouLine[2]);
-  return null;
+  const m = p.match(/(受让|让|大|小|[+-])\s*(\d+(?:\.\d+)?)(?:\s*\/\s*([+-]?\d+(?:\.\d+)?))?/);
+  if (!m) return /平手|平手盘/.test(p) ? 0 : null;
+  if (/^\s*[./\d]/.test(p.slice((m.index ?? 0) + m[0].length))) return null;
+  const sign = m[1] === '-' || m[1] === '让' ? -1 : 1;
+  const a = sign * Number(m[2]);
+  if (!Number.isInteger(a * 4)) return null;
+  if (!m[3]) return a;
+  const b = /^[+-]/.test(m[3]) ? Number(m[3]) : sign * Number(m[3]);
+  if (!Number.isInteger(a * 2) || Math.abs(a - b) !== 0.5 || a * b < 0) return null;
+  return (a + b) / 2;
 }
 
 /** pick 线（相对被选球队）→ 主队视角 lineHome */
@@ -158,7 +153,8 @@ export function settle(params: {
       : { outcome: 'loss', multiplier: 0, reason: `${market} 未中 ${want}≠${official}` };
   }
 
-  const line = Number(params.line);
+  if (typeof params.line !== 'number') return MANUAL('盘口缺失');
+  const line = params.line;
   if (!Number.isFinite(line) || Math.abs(line) > 10 || !Number.isInteger(Math.round(line * 4 * 1e6) / 1e6)) {
     return MANUAL(`非法盘口线: ${params.line}`);
   }

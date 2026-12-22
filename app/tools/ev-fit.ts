@@ -131,6 +131,25 @@ export function fairPushProb(fair: Fair1x2, gln: number): number | null {
   return +skellamProb(m, poissonArr(lam.lh), poissonArr(lam.la)).toFixed(6);
 }
 
+/** 走水腿只退本金，四分之一盘的两条腿各占一半。 */
+export function asianProb(fair: Fair1x2, side: 'H' | 'A', line: number | null): { win: number; push: number } | null {
+  if (line == null || !Number.isInteger(line * 4) || Math.abs(line) > 10 || !validateFair(fair).ok) return null;
+  const fit = fitLambdas(fair);
+  if (!fit || fit.err > MAX_FIT_ERR) return null;
+  const ph = poissonArr(fit.lh), pa = poissonArr(fit.la);
+  const legs = Number.isInteger(line * 2) ? [line] : [line - 0.25, line + 0.25];
+  let win = 0, push = 0;
+  for (let m = -MAX_K; m <= MAX_K; m++) {
+    const stake = skellamProb(m, ph, pa) / legs.length;
+    for (const leg of legs) {
+      const adjusted = (m + leg) * (side === 'H' ? 1 : -1);
+      if (adjusted > 0) win += stake;
+      if (adjusted === 0) push += stake;
+    }
+  }
+  return { win, push };
+}
+
 /** Small executable regression check for handicap-line sign handling. */
 export function assertFairProbHandicapDirection(): void {
   const fair = { home: 0.70, draw: 0.18, away: 0.12 };

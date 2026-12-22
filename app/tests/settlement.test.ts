@@ -1,7 +1,24 @@
 // 结算规则单测（纯函数，不碰数据库）
+import { asianProb } from '../tools/ev-fit.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { settle, normalizeMarket, normalizeSide, parsePickLine, toHomeLine } from '../src/shared/settlement.js';
+
+test('空盘口与斜杠盘口不得按整数截断', () => {
+  assert.equal(parsePickLine('主队-0/0.5'), -0.25);
+  assert.equal(parsePickLine('主队-0.5/1'), -0.75);
+  assert.equal(parsePickLine('大2.5/3'), 2.75);
+  assert.equal(parsePickLine('主队-0.3'), null);
+  assert.equal(parsePickLine('主队-0.5/2'), null);
+  assert.equal(settle({market: 'AH', side: 'home', line: null, homeScore: 1, awayScore: 0, odds: 2}).outcome, 'manual');
+  const fair = { home: 0.6, draw: 0.25, away: 0.15 };
+  assert.equal(asianProb(fair, 'H', null), null);
+  const a = asianProb(fair, 'H', -0.75)!;
+  const b = asianProb(fair, 'A', -0.75)!;
+  const whole = asianProb(fair, 'H', -1)!;
+  assert.ok(Math.abs(a.push - whole.push / 2) < 1e-10);
+  assert.ok(Math.abs(a.win + b.win + a.push - 1) < 1e-10);
+});
 
 test('玩法识别：HHAD 不会被 /had/ 模糊匹配吞成 HAD', () => {
   assert.equal(normalizeMarket({ market: 'HHAD' }), 'HHAD');

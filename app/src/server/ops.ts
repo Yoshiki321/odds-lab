@@ -136,10 +136,11 @@ export async function opBet(b: any): Promise<unknown> {
   const fails: string[] = [];
   if (!g.score || g.score.total < 48) fails.push('score<48');
   if (!g.r5) fails.push('R5窗外');
+  if (!['H', 'A'].includes(g.score?.pred) || !['HAD', 'HHAD'].includes(g.score?.market)) fails.push('缺少有效选向或玩法');
   if (!g.europe) fails.push('无欧赔');
 
-  // 修复 M-04 反相逻辑：竞彩自身正 EV（jcEv >= 0）或 M-04 改投正 EV（m04.eligible）均可通行
-  const jcPositiveEv = g.m04?.jcEv != null && g.m04.jcEv >= 0;
+  // 修复 M-04 反相逻辑：竞彩自身正 EV（jcEv > 0）或 M-04 改投正 EV（m04.eligible）均可通行
+  const jcPositiveEv = g.m04?.jcEv != null && g.m04.jcEv > 0;
   const m04PositiveEv = Boolean(g.m04?.eligible);
   if (!jcPositiveEv && !m04PositiveEv) {
     fails.push('EV门未过:' + (g.m04?.reason ?? '?'));
@@ -153,6 +154,14 @@ export async function opBet(b: any): Promise<unknown> {
     fails.push(`赔率偏差超0.15(传入${odds} vs 库内${refOdds})`);
   }
 
+  const redirected = m04PositiveEv && !jcPositiveEv;
+  const actual = evaluateM04({
+    score: g.score?.total ?? 0, market: g.score?.market, side: g.score?.pred,
+    line: g.goalLine, asianLine: g.asian?.line, hoursToKickoff: g.hoursToKickoff,
+    europe: g.europe, jcOdds: redirected ? g.score?.odds : odds, settleOdds: redirected ? odds : null,
+  });
+  const actualEv = redirected ? actual.settleEv : actual.jcEv;
+  if (!(actualEv != null && actualEv > 0)) fails.push('成交价净EV未过门槛');
   if (g.score?.market === 'HHAD' && !pick.includes('让')) fails.push('让球选向须含「让」');
   if (fails.length) return { ok: false, rejected: fails, gate: g };
   if (!g.matchId) return { ok: false, rejected: ['match not found'], gate: g };
@@ -175,16 +184,15 @@ export async function opBet(b: any): Promise<unknown> {
 
     const spent = await c.query(
       `SELECT COALESCE(SUM(stake),0) s FROM bets
-        WHERE status IN ('open','settled') AND (placed_at AT TIME ZONE 'Asia/Shanghai')::date = $1::date`,
-      [day]);
+        WHERE status IN ('open','settled') AND (placed_at AT TIME ZONE 'Asia/Shanghai')::date = (now() AT TIME ZONE 'Asia/Shanghai')::date`);
     if (Number(spent.rows[0].s) + stake > 300) return { ok: false, rejected: ['单日累计>300'], gate: g };
     if (stake > cash) return { ok: false, rejected: ['现金不足'], gate: g };
 
     const idr = await c.query(`SELECT nextval('bets_bet_id_seq') n`);
     const betId = Number(idr.rows[0].n);
-    const leg: any = { matchId: g.matchId, num: g.num, market: g.score.market, side: g.score.pred, pick, odds,
-      line: g.goalLine, kickoff: g.kickoff, hoursToKickoff: g.hoursToKickoff };
-    const theory = `分${g.score.total}(${g.score.band}) ${pick}@${odds} EV${g.m04?.jcEv != null ? (g.m04.jcEv * 100).toFixed(1) + '%' : '-'}`;
+    const leg = { matchId: g.matchId, num: g.num, market: redirected ? 'AH' : g.score.market, side: g.score.pred, pick, odds,
+      line: redirected ? g.asian.line : g.goalLine, kickoff: g.kickoff, hoursToKickoff: g.hoursToKickoff };
+    const theory = `分${g.score.total}(${g.score.band}) ${pick}@${odds} EV${actualEv != null ? (actualEv * 100).toFixed(1) + '%' : '-'}`;
 
     await c.query(
       `INSERT INTO bets (bet_id, type, settle_market, stake, total_odds, potential_return, placed_at,
@@ -197,7 +205,7 @@ export async function opBet(b: any): Promise<unknown> {
       `UPDATE bankroll SET cash = cash - $1, total_staked = total_staked + $1, updated_at = now() WHERE id=1`,
       [stake]);
 
-    return { ok: true, betId, stake, odds, pick, num: g.num, settleMarket, gate: { score: g.score.total, r5: g.r5, m04: g.m04 } };
+    return { ok: true, betId, stake, odds, pick, num: g.num, settleMarket, gate: { score: g.score.total, r5: g.r5, m04: actual, actualEv } };
   });
 }
 
@@ -223,13 +231,13 @@ export async function opGate(q: { date?: string; num?: string; matchId?: string 
   // 修复：从 handicap_odds_history 表读取最新 AH 亚盘水位（原查询 odds_history 永远为 null）
   let ah: { line: number | null; home: number | null; away: number | null } = { line: null, home: null, away: null };
   const ahRows = await query(
-    `SELECT line, home, away FROM handicap_odds_history
-      WHERE match_id=$1 AND market='AH'
-      ORDER BY observed_at DESC LIMIT 1`,
+    `SELECT line, home_odds AS home, away_odds AS away FROM handicap_odds_history
+      WHERE match_id=$1 AND market='AH' AND odds_type='spot' AND observed_at <= now()
+      ORDER BY observed_at DESC, id DESC LIMIT 1`,
     [mm.matchId]);
   if (ahRows.rows[0]) {
     ah = {
-      line: Number(ahRows.rows[0].line),
+      line: ahRows.rows[0].line == null ? null : Number(ahRows.rows[0].line),
       home: Number(ahRows.rows[0].home),
       away: Number(ahRows.rows[0].away),
     };
@@ -238,7 +246,8 @@ export async function opGate(q: { date?: string; num?: string; matchId?: string 
   const market = (score?.market || 'HAD') as 'HAD' | 'HHAD';
   const pred = (score?.pred || '') as 'H' | 'A';
   const odds = Number(score?.odds ?? 0);
-  const gl = Number.isFinite(parseFloat(String(mm.hhad?.goalLine ?? ''))) ? parseFloat(String(mm.hhad?.goalLine)) : 0;
+  const rawLine = String(mm.hhad?.goalLine ?? '').trim();
+  const gl = rawLine ? Number(rawLine) : NaN;
   const r5 = hours != null && hours >= 0.5 && hours <= 8;
 
   // 改投结算价必须取「被选方向」的价：押客队就用客水，用主水算 EV 是错的
@@ -246,7 +255,7 @@ export async function opGate(q: { date?: string; num?: string; matchId?: string 
 
   const m04 = evaluateM04({
     score: score?.total ?? 0, line: gl, market, side: pred || 'H', jcOdds: odds,
-    europe, settleOdds, hoursToKickoff: hours,
+    europe, asianLine: ah.line, settleOdds, hoursToKickoff: hours,
   });
 
   return {
