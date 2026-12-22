@@ -230,7 +230,7 @@ function checkCircuitBreakers({
 /**
  * 纯函数：结合不确定性收缩凯利 + 并发窗口敞口缩放 + 单注上下限，为通过门禁的候选列表分配注额
  */
-function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure = 0.15, stdErr = 0.015, zScore = 1.0, maxBetsPerRun = 2 }) {
+function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure = 0.15, stdErr = 0.005, zScore = 1.0, maxBetsPerRun = 2 }) {
   const singleMin = Number(risk?.singleMin ?? 10);
   const singleMax = Math.min(Number(risk?.singleMax ?? 100), Number(risk?.maxConcurrentOpenRisk ?? 30));
   const capOpen = Math.max(0, Number(risk?.maxConcurrentOpenRisk ?? 30) - metrics.openRisk);
@@ -240,7 +240,7 @@ function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure
   if (remainingBudget < singleMin || !candidates.length) return [];
 
   const sorted = [...candidates].sort((a, b) => b.ev - a.ev).slice(0, maxBetsPerRun);
-  const rawFracs = sorted.map((c) => shrunkKelly(c.ev / 100, c.odds, stdErr, zScore, 0.25, 0.025, 0.10));
+  const rawFracs = sorted.map((c) => shrunkKelly(c.ev / 100, c.odds, stdErr, zScore, 0.25, 0.01, 0.10));
   const scaledFracs = scaleConcurrentStakes(rawFracs, maxWindowExposure);
 
   const sized = [];
@@ -555,6 +555,13 @@ async function main() {
     });
 
     if (!sized.length) {
+      if (filtered.length) {
+        appendAudit("SIZING_REJECT", {
+          mode: opts.mode,
+          count: filtered.length,
+          picks: filtered.map((p) => ({ mid: p.mid, ev: p.ev, odds: p.odds, kyMarginPct: p.kyMarginPct, waterGap: p.waterGap })),
+        });
+      }
       appendAudit("NO_SIGNAL", { mode: opts.mode, scanned: rawCands.length, filtered: filtered.length });
       console.log(JSON.stringify({ ok: true, mode: opts.mode, action: "NO_SIGNAL", scanned: rawCands.length }, null, 2));
       return; // 走 finally 释放防重入锁

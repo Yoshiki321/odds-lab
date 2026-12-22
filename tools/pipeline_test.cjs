@@ -805,4 +805,19 @@ test("跨庄策略赛前时间窗对齐：sharp默认15min放行29.9min临场信
   assert.equal(res15.isSignal, true, `15min窗口应放行29.9min临场信号: ${res15.reasons.join("; ")}`);
 });
 
+// 39. Sizing floor aligned to user-authorized 1% min EV (12-22 05:25 +4.00% / 07:27 +2.95% candidates)
+test("资金分配层对齐1%门槛：+4.00%/2.08与+2.95%/2.07按20元最小注放行，+1.0%/2.0仍归零", () => {
+  const risk = { singleMin: 20, singleMax: 1000000, maxConcurrentOpenRisk: 30, dailyMaxRisk: 100, experimentMaxLoss: 100 };
+  const metrics = { openRisk: 0, dailyStake: 0, realizedLoss: 46.85 };
+  const opts = { bankroll: 103.15, risk, metrics };
+  const a = autoExec.sizeCandidates([{ mid: "5963161", ev: 4.0, odds: 2.08 }], opts);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].stake, 20);
+  const b = autoExec.sizeCandidates([{ mid: "5963152", ev: 2.95, odds: 2.07 }], opts);
+  assert.equal(b.length, 1);
+  assert.equal(b[0].stake, 20);
+  const c = autoExec.sizeCandidates([{ mid: "edge", ev: 1.0, odds: 2.0 }], opts);
+  assert.equal(c.length, 0);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);
