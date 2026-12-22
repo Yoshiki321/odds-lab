@@ -11,7 +11,7 @@
  *   6) 按模式执行：
  *        - PAPER（默认）：写入模拟账本（virtual/auto_paper_ledger.json），零资金风险跑全闭环
  *        - SHADOW：写信号文件并弹桌面通知，待人工确认
- *        - LIVE：需显式 ALLOW_LIVE_BET=YES_I_CONFIRM + 模型 verified=true（或显式覆写），调用 ky_bet_live.cjs 单次下单
+ *        - LIVE：需显式 ALLOW_LIVE_BET=YES_I_CONFIRM + 模型 verified=true，调用 ky_bet_live.cjs 单次下单
  *   7) 全量决策写入 runtime/auto_executor.jsonl 审计日志
  *
  * 用法:
@@ -27,7 +27,9 @@ const https = require("node:https");
 const zlib = require("node:zlib");
 const auth = require("./ky_api_auth.cjs");
 const { shrunkKelly, scaleConcurrentStakes } = require("./pricing.cjs");
-const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
+const { residualQuote } = require("./residual_inference.cjs");
+const { readBook, updateBook, reconcileRows } = require("./order_ledger.cjs");
+const { evaluateSignalGate, evaluatePaperQuote } = require("./ky_signal_gate.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
 const { evaluateFootballQualityGate, DEFAULT_QUALITY_GATE } = require("./ky_ev_scan.cjs");
 const { DEFAULT_SHARP_OPTS } = require("./ky_sharp_scan.cjs");
@@ -67,6 +69,7 @@ function appendAudit(event, payload = {}) {
 
 /** 构造可解释决策快照（记录为什么下这一单，供赛后 CLV 归因分析） */
 function buildDecisionExplain(pick, confirmOdds) {
+  if (pick.prediction) return { ...pick.prediction, evPct: pick.ev, pWin: pick.pWin, pPush: pick.pPush, confirmOdds };
   const slipDelta = Number.isFinite(confirmOdds) ? +(confirmOdds - Number(pick.odds)).toFixed(4) : 0;
   if (pick.strategy === "sharp") {
     return {
@@ -127,11 +130,11 @@ function buildDecisionExplain(pick, confirmOdds) {
 
 /** 纯函数：基于账本计算连亏次数、当日盈亏、当日已投、在途敞口与累计亏损 */
 function computeRiskMetrics(ledger, todayBJ = bjDate()) {
-  const rows = Array.isArray(ledger) ? ledger : [];
+  const rows = ledger.filter(x => x.status !== "rejected");
   const open = rows.filter((x) => x.status === "open" || x.result === "open");
   const openRisk = open.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const dailyRows = rows.filter((x) => {
-    const ts = x.at || x.placedAt || "";
+    const ts = x.at || x.placedAt || x.date || "";
     const d = typeof ts === "string" && ts.length >= 10 ? (ts.includes("T") ? bjDate(Date.parse(ts)) : ts.slice(0, 10)) : "";
     return d === todayBJ;
   });
@@ -140,7 +143,7 @@ function computeRiskMetrics(ledger, todayBJ = bjDate()) {
   const dailyLoss = Math.max(0, -dailyPnl);
 
   const settled = rows
-    .filter((x) => x.status === "settled" && Number.isFinite(Number(x.pnl)))
+    .filter((x) => x.status === "settled" && x.pnl != null && Number.isFinite(Number(x.pnl)))
     .sort((a, b) => Date.parse(a.settledAt || a.at || 0) - Date.parse(b.settledAt || b.at || 0));
   const realizedPnl = settled.reduce((s, x) => s + Number(x.pnl), 0);
   const realizedLoss = Math.max(0, -realizedPnl);
@@ -172,7 +175,6 @@ function checkCircuitBreakers({
   mode,
   killSwitchActive,
   allowLiveEnv,
-  allowUnverifiedEnv,
   model,
   expectedTarget,
   risk,
@@ -212,7 +214,7 @@ function checkCircuitBreakers({
     }
     const targetMatches = !expectedTarget || (model && model.target === expectedTarget);
     const modelVerified = !!(model && model.verified === true && model.oosBeatsBaseline === true && targetMatches);
-    if (!modelVerified && allowUnverifiedEnv !== "YES_I_UNDERSTAND") {
+    if (!modelVerified) {
       if (model && model.verified === true && !targetMatches) {
         reasons.push(`模型玩法不匹配：当前模型 target=${model.target}，但执行器需要 ${expectedTarget}，禁止跨玩法实盘下单`);
       } else {
@@ -236,7 +238,9 @@ function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure
   const capOpen = Math.max(0, Number(risk?.maxConcurrentOpenRisk ?? 30) - metrics.openRisk);
   const capDaily = Math.max(0, Number(risk?.dailyMaxRisk ?? 100) - metrics.dailyStake);
   const capCum = Math.max(0, Number(risk?.experimentMaxLoss ?? 100) - metrics.realizedLoss - metrics.openRisk);
-  const remainingBudget = Math.min(capOpen, capDaily, capCum, bankroll);
+  if (![bankroll, singleMin, singleMax, maxWindowExposure, capOpen, capDaily, capCum].every(Number.isFinite) ||
+      bankroll <= 0 || singleMin <= 0 || maxWindowExposure <= 0 || maxWindowExposure > 1) return [];
+  const remainingBudget = Math.min(capOpen, capDaily, capCum, bankroll * maxWindowExposure - metrics.openRisk);
   if (remainingBudget < singleMin || !candidates.length) return [];
 
   const sorted = [...candidates].sort((a, b) => b.ev - a.ev).slice(0, maxBetsPerRun);
@@ -250,9 +254,9 @@ function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure
     if (!(frac > 0)) continue;
     let stake = Math.floor(bankroll * frac);
     if (stake < singleMin) stake = singleMin; // 若凯利正值且低于最小起投，按最小单位试探（仍受剩余预算硬约束）
-    stake = Math.min(stake, singleMax, Math.floor(remainingBudget - used));
+    stake = Math.floor(Math.min(stake, singleMax, remainingBudget - used, bankroll * 0.10));
     if (stake < singleMin) continue;
-    sized.push({ ...sorted[i], kellyFrac: +frac.toFixed(4), stake });
+    sized.push({ ...sorted[i], kellyFrac: +frac.toFixed(4), actualFrac: stake / bankroll, stake });
     used += stake;
   }
   return sized;
@@ -312,14 +316,14 @@ async function confirmOddsSlippage(c, pick, waitMs = SLIPPAGE_WAIT_MS, { maxKyMa
     const body = Object.assign(JSON.parse(t.post || "{}"), { mid: String(pick.mid) });
     const dd = unwrap(await httpsPost(t.url.replace(/t=\d+/, "t=" + Date.now()), t.headers, body));
     const m = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
-    if (!m) return { ok: false, reason: "复核时场次不存在或已封盘" };
+    if (!m || String(m.mid) !== String(pick.mid) || (pick.kickoffMs && Number(m.mgt) !== pick.kickoffMs)) return { ok: false, reason: "复核时场次或开赛时刻不匹配" };
     const groups = ((m.playData && m.playData.length ? m.playData : m.hpsData) || []).flatMap((x) => x.hps || []);
     const wantedHpid = pick.sport === "nba" ? "39" : "4";
     const g = groups.find((x) => String(x.hpid) === wantedHpid);
     if (!g || !g.hl || !Array.isArray(g.hl.ol) || g.hl.ol.length < 2) return { ok: false, reason: "复核时亚盘已挂起" };
     const ot = pick.side === "主" ? "1" : "2";
     const opt = g.hl.ol.find((x) => String(x.ot) === ot);
-    if (!opt) return { ok: false, reason: "复核时目标方向缺失" };
+    if (!opt || opt.isSuspended || g.hl.isSuspended) return { ok: false, reason: "复核时目标方向缺失或封盘" };
     const curOdds = Number(opt.ov) / 1e5;
     const curLine = parseKaiyunLine(g.hl.hv);
     if (curLine === null || Math.abs(curLine - Number(pick.line)) > 1e-6) {
@@ -349,27 +353,11 @@ async function reconcileLiveLedger(c, ledger) {
   try {
     const body = { orderTypeFilter: 0, orderBy: 0, timeType: 0, orderStatus: 0, selected: 0, enablePreSettle: 0, userId: uid, page: 1, size: 50 };
     const d = unwrap(await httpsPost(new URL(t.url).origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now(), t.headers, body));
-    const recs = (d && d.records) || [];
-    let changed = false;
-    for (const e of ledger) {
-      if (e.status !== "open") continue;
-      const rec = recs.find((r) => String(r.orderNo) === String(e.betNo) || (r.detailList || []).some((x) => String(x.betNo) === String(e.betNo)));
-      if (!rec) continue;
-      const x = (rec.detailList || [])[0] || {};
-      const br = Number(x.betResult);
-      if (!br || String(rec.orderStatus) === "0") continue;
-      e.status = "settled";
-      e.result = br;
-      e.settledAt = new Date().toISOString();
-      // 官方 record.profitAmount 为净盈亏（元，已含赢半/输半/走水），优先使用；缺失才回退 calcSettledPnl
-      const profit = (rec.profitAmount !== undefined && rec.profitAmount !== null && rec.profitAmount !== "")
-        ? Number(rec.profitAmount) : NaN;
-      e.pnl = Number.isFinite(profit)
-        ? +profit.toFixed(2)
-        : calcSettledPnl(e.amount, e.odds, br, x.backAmount ?? rec.backAmount);
-      changed = true;
+    const recs = d?.records ?? d?.data?.records ?? [];
+    if (recs.length) {
+      updateBook(rows => reconcileRows(rows, recs, calcSettledPnl));
+      return readBook().rows;
     }
-    if (changed) auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
   } catch {}
   return ledger;
 }
@@ -411,7 +399,7 @@ function parseCliArgs(argv) {
     maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
     maxWaterGap: getVal("--max-water-gap", "") ? Number(getVal("--max-water-gap", "")) : DEFAULT_SHARP_OPTS.maxWaterGap,
     tierOnly: argv.includes("--tier-only"),
-    noWait: argv.includes("--no-wait"),
+    noWait: argv.includes("--no-wait"), legacy: argv.includes("--legacy-single"),
   };
 }
 
@@ -423,6 +411,11 @@ async function main() {
   if (!["football", "nba", "all"].includes(opts.sport)) {
     throw new Error(`无效体育项目 --sport=${opts.sport}，仅支持 football | nba | all`);
   }
+  if (!["model", "sharp"].includes(opts.strategy) || !Number.isFinite(opts.minEv) || opts.minEv < 0 ||
+      !Number.isFinite(opts.minRemainMin) || opts.minRemainMin <= 0) throw new Error("执行参数无效");
+  if (opts.mode === "live" && (opts.strategy !== "model" || opts.noWait)) {
+    throw new Error("实盘须使用单独验证的残差模型并完成滑点等待，跨庄只做模拟");
+  }
   if (!acquireLock()) {
     console.log(JSON.stringify({ ok: false, skipped: "已有执行器实例在运行（防重入锁）" }));
     process.exit(0);
@@ -432,13 +425,14 @@ async function main() {
     const risk = readJson(RISK_FILE, null);
     const modelFootball = readJson(MODEL_FOOTBALL, null);
     const modelNba = readJson(MODEL_BASKETBALL, null);
-    const model = opts.sport === "nba" ? modelNba : modelFootball;
+    const useNba = opts.sport === "nba" || (opts.sport === "all" && modelFootball?.verified !== true);
+    const model = useNba ? modelNba : modelFootball;
     const killSwitchActive = fs.existsSync(KILL_SWITCH_FILE);
     const cred = auth.load();
 
     const ledgerPath = opts.mode === "live" ? LIVE_LEDGER_FILE : PAPER_LEDGER_FILE;
-    let ledger = readJson(ledgerPath, []);
-    if (!Array.isArray(ledger)) ledger = [];
+    let ledger = opts.mode === "live" ? readBook().rows : readJson(ledgerPath, []);
+    if (!Array.isArray(ledger)) throw new Error("账本格式异常");
 
     let balance = Number(risk?.initialCapital ?? 100);
     if (opts.mode === "live") {
@@ -451,9 +445,8 @@ async function main() {
       mode: opts.mode,
       killSwitchActive,
       allowLiveEnv: process.env.ALLOW_LIVE_BET,
-      allowUnverifiedEnv: process.env.ALLOW_UNVERIFIED_MODEL,
       model,
-      expectedTarget: opts.sport === "nba" ? "spread" : "ah",
+      expectedTarget: useNba ? "spread" : "ah",
       risk,
       metrics,
       balance,
@@ -470,6 +463,7 @@ async function main() {
     const runScanner = (scriptName, sportTag) => {
       try {
         const scanArgs = [path.join(__dirname, scriptName), String(opts.hours), String(opts.minEv)];
+        scanArgs.push("--all-offers");
         if (sportTag === "football") {
           scanArgs.push("--max-line", String(opts.maxLine), "--max-fit-err", String(opts.maxFitErr));
           if (opts.tierOnly) scanArgs.push("--tier-only");
@@ -518,7 +512,20 @@ async function main() {
     }
 
     const nowMs = Date.now();
-    const filtered = rawCands.filter((r) => {
+    const features = readJson(path.join(RT, "residual_features.json"), {});
+    const priced = rawCands.map(r => {
+      if (opts.strategy === "sharp") return r;
+      const active = r.sport === "nba" ? modelNba : modelFootball;
+      if (opts.mode === "live" && !(active?.verified && active?.oosBeatsBaseline)) return null;
+      const quote = residualQuote(active, r, features?.[r.mid], nowMs);
+      if (!quote && opts.mode === "live") {
+        appendAudit("PREDICTION_REJECT", { mid: r.mid, reason: "模型版本、时点或赛前特征不匹配" });
+        return null;
+      }
+      return quote ?? r;
+    });
+    const filtered = priced.filter((r) => {
+      if (!r) return false;
       if (!(r.ev >= opts.minEv * 100)) return false;
       if (!(r.odds >= 1.50 && r.odds <= 3.00)) return false;
       if (!Number.isFinite(r.line)) return false;
@@ -538,7 +545,7 @@ async function main() {
         }
       }
       if (metrics.seenMids.has(String(r.mid))) return false;
-      const kMs = Date.parse(String(r.kickoff).replace(" ", "T") + ":00+08:00");
+      const kMs = r.kickoffMs ?? Date.parse(String(r.kickoff).replace(" ", "T") + ":00+08:00");
       if (!Number.isFinite(kMs)) return false;
       const remainMin = (kMs - nowMs) / 60000;
       if (remainMin < opts.minRemainMin || remainMin > 480) {
@@ -550,8 +557,8 @@ async function main() {
 
     const sized = sizeCandidates(filtered, {
       bankroll: Number.isFinite(balance) ? balance : Number(risk?.initialCapital ?? 100),
-      risk,
-      metrics,
+      risk: opts.legacy ? { ...risk, maxConcurrentOpenRisk: Math.min(20, risk.maxConcurrentOpenRisk), singleMax: Math.min(10, risk.singleMax) } : risk,
+      metrics, maxBetsPerRun: opts.legacy ? 1 : 2,
     });
 
     if (!sized.length) {
@@ -584,45 +591,34 @@ async function main() {
 
     // PAPER / LIVE：对每个精选候选做 +30s 二次滑点复核后再落单
     const executed = [];
-    for (const pick of sized) {
+    for (const original of sized) {
+      let pick = original;
       const slip = await confirmOddsSlippage(cred, pick, opts.noWait ? 0 : SLIPPAGE_WAIT_MS, { maxKyMargin: pick.strategy === "sharp" ? opts.maxKyMargin : null });
       if (!slip.ok) {
         appendAudit("SLIPPAGE_REJECT", { mode: opts.mode, mid: pick.mid, reason: slip.reason });
         continue;
       }
 
-      // 按场次所属体育项目分别取对应验证模型（防止 --sport all 时足球已验证却放行未验证的 NBA 实单）
-      const pickModel = pick.sport === "nba" ? modelNba : modelFootball;
-      if (opts.mode === "live") {
-        const expectedTgt = pick.sport === "nba" ? "spread" : "ah";
-        const pickVerified = !!(pickModel && pickModel.verified === true && pickModel.oosBeatsBaseline === true && pickModel.target === expectedTgt);
-        if (!pickVerified && process.env.ALLOW_UNVERIFIED_MODEL !== "YES_I_UNDERSTAND") {
-          appendAudit("SPORT_MODEL_UNVERIFIED", { sport: pick.sport || "football", expectedTarget: expectedTgt, actualTarget: pickModel?.target || null, mid: pick.mid });
-          continue;
-        }
+      const active = pick.sport === "nba" ? modelNba : modelFootball;
+      const kMs = pick.kickoffMs ?? Date.parse(String(pick.kickoff).replace(" ", "T") + ":00+08:00");
+      const minEv = Math.max(opts.minEv, pick.requiredEv ?? 0);
+      const argsGate = {
+        model: active, minEv, minRemainMin: opts.minRemainMin,
+        candidate: { kickoffMs: kMs, predictMs: pick.prediction?.asOfMs ?? nowMs,
+          modelProb: pick.pWin, pPush: pick.pPush, haircut: pick.haircut ?? 0,
+          odds: pick.odds, confirmOdds30s: slip.confirmOdds, kyLine: pick.line,
+          jcLine: pick.prediction ? features[pick.mid].line : null },
+      };
+      const gate = opts.mode === "live" ? evaluateSignalGate(argsGate) : evaluatePaperQuote(argsGate);
+      if (!(gate.isSignal ?? gate.ok) || (opts.mode === "live" && !pick.prediction)) {
+        appendAudit("GATE_REJECT", { mode: opts.mode, mid: pick.mid, reasons: gate.reasons });
+        continue;
       }
-      if (pickModel && pickModel.verified === true) {
-        const kMs = Date.parse(String(pick.kickoff).replace(" ", "T") + ":00+08:00");
-        const gate = evaluateSignalGate({
-          model: pickModel,
-          candidate: {
-            kickoffMs: kMs,
-            predictMs: Date.now(),
-            modelProb: pick.pWin,
-            odds: pick.odds,
-            confirmOdds30s: slip.confirmOdds,
-            kyLine: pick.line,
-            jcLine: pick.line,
-          },
-          nowMs: Date.now(),
-          minEv: opts.minEv,
-          minRemainMin: opts.minRemainMin,
-        });
-        if (!gate.isSignal) {
-          appendAudit("GATE_REJECT", { mode: opts.mode, mid: pick.mid, reasons: gate.reasons });
-          continue;
-        }
-      }
+      const [repriced] = sizeCandidates([{ ...pick, ev: gate.ev * 100, odds: Math.min(pick.odds, slip.confirmOdds) }],
+        { bankroll: balance, risk, metrics });
+      if (!repriced) continue;
+      pick = { ...repriced, stake: Math.min(pick.stake, repriced.stake) };
+      pick.actualFrac = pick.stake / balance;
 
       if (opts.mode === "paper") {
         const entry = {
@@ -637,7 +633,7 @@ async function main() {
           line: Number(pick.line),
           odds: slip.confirmOdds,
           amount: pick.stake,
-          kellyFrac: pick.kellyFrac,
+          kellyFrac: pick.kellyFrac, actualFrac: pick.actualFrac, prediction: pick.prediction,
           evPct: pick.ev,
           status: "open",
           pnl: null,
@@ -655,45 +651,22 @@ async function main() {
       // LIVE 模式：单次调用 ky_bet_live.cjs（不重试）
       const ot = pick.side === "主" ? "1" : "2";
       const hpidArg = pick.sport === "nba" ? "39" : "4";
-      const args = [path.join(__dirname, "ky_bet_live.cjs"), String(pick.mid), hpidArg, ot, String(pick.stake), String(slip.confirmOdds), String(slip.rawLine || pick.line)];
-      let out;
+      const args = [path.join(__dirname, "ky_bet_live.cjs"), String(pick.mid), hpidArg, ot,
+        String(pick.stake), String(slip.confirmOdds), String(pick.line),
+        JSON.stringify({ minEv, minRemainMin: opts.minRemainMin, pick })];
       try {
-        out = cp.execFileSync(process.execPath, args, { timeout: 120000, encoding: "utf8", env: process.env });
-      } catch (e) {
-        appendAudit("LIVE_BET_FAIL", { mid: pick.mid, error: String(e.stdout || e.message).slice(0, 240) });
-        continue;
+        const out = cp.execFileSync(process.execPath, args, { timeout: 120000, encoding: "utf8" });
+        const res = JSON.parse(out);
+        if (!res.submitted || !res.entry?.orderNo) {
+          appendAudit("LIVE_BET_UNCONFIRMED", { mid: pick.mid, state: res.state });
+          break;
+        }
+        executed.push(res.entry);
+        appendAudit("LIVE_BET_OK", res.entry);
+      } catch {
+        appendAudit("LIVE_BET_CHECK_REQUIRED", { mid: pick.mid });
+        break;
       }
-      let res = null;
-      try { res = JSON.parse(out); } catch {}
-      if (!res || !res.submitted) {
-        appendAudit("LIVE_BET_NOT_SUBMITTED", { mid: pick.mid, raw: String(out).slice(0, 200) });
-        continue;
-      }
-      const d = (res.receipt && res.receipt.orderDetailRespList && res.receipt.orderDetailRespList[0]) || {};
-      const entry = {
-        betNo: d.orderNo || null,
-        at: new Date().toISOString(),
-        mid: String(pick.mid),
-        event: `${pick.home} vs ${pick.away}`,
-        league: pick.league,
-        sport: pick.sport || "football",
-        market: pick.sport === "nba" ? "NBA让分" : "全场让球",
-        side: d.playOptionName || `${pick.side}${slip.rawLine || pick.line}`,
-        line: Number(pick.line),
-        odds: Number(d.oddsValues || slip.confirmOdds),
-        amount: pick.stake,
-        kellyFrac: pick.kellyFrac,
-        evPct: pick.ev,
-        status: "open",
-        pnl: null,
-        result: null,
-        mode: "live",
-        decisionExplain: buildDecisionExplain(pick, slip.confirmOdds),
-      };
-      ledger.push(entry);
-      auth.atomicWrite(LIVE_LEDGER_FILE, JSON.stringify(ledger, null, 2));
-      appendAudit("LIVE_BET_OK", entry);
-      executed.push(entry);
     }
 
     console.log(JSON.stringify({ ok: true, mode: opts.mode, executed: executed.length, orders: executed }, null, 2));

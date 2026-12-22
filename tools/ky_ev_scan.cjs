@@ -163,10 +163,10 @@ async function main() {
       if (ev === null) continue;
       rows.push({
         mid: m.mid, league: String(base.tnjc || ""), home: m.mhn, away: m.man,
-        kickoff: new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " "),
-        line, rawLine: String(hc1.hl.hv || ""), side: o.ot === "1" ? "主" : "客", odds: +odds.toFixed(2),
+        kickoffMs: Number(m.mgt), kickoff: new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " "),
+        line, rawLine: String(hc1.hl.hv || ""), side: o.ot === "1" ? "主" : "客", odds,
         pH: +pH.toFixed(3), pD: +pD.toFixed(3), pA: +pA.toFixed(3),
-        pWin: +pWin.toFixed(3), pPush: +pPush.toFixed(3), ev: +(ev * 100).toFixed(2),
+        pWin, pPush, ev: ev * 100,
         lh: +fit.lh.toFixed(2), la: +fit.la.toFixed(2), usedOu: fit.usedOu, fitErr: fit.err,
       });
     }
@@ -201,7 +201,7 @@ async function main() {
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("scanned=" + rows.length + " candidates=" + good.length + " quality_rejected=" + rejectedHighEv);
-  for (const r of good.slice(0, 10)) console.log(JSON.stringify(r));
+  for (const r of process.argv.includes("--all-offers") ? rows.filter(r => r.qualityOk) : good.slice(0, 10)) console.log(JSON.stringify(r));
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
 }
 

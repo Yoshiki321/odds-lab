@@ -99,8 +99,8 @@ function evaluateNbaSpread(mlHomeOdds, mlAwayOdds, spreadLine, spreadHomeOdds, s
   return {
     pHome: +pHome.toFixed(4),
     mu,
-    home: { pWin: +probs.pWin.toFixed(4), pPush: +probs.pPush.toFixed(4), pLose: +probs.pLose.toFixed(4), ev: evHome !== null ? +(evHome * 100).toFixed(2) : null },
-    away: { pWin: +probs.pLose.toFixed(4), pPush: +probs.pPush.toFixed(4), pLose: +probs.pWin.toFixed(4), ev: evAway !== null ? +(evAway * 100).toFixed(2) : null },
+    home: { pWin: probs.pWin, pPush: probs.pPush, pLose: probs.pLose, ev: evHome !== null ? evHome * 100 : null },
+    away: { pWin: probs.pLose, pPush: probs.pPush, pLose: probs.pWin, ev: evAway !== null ? evAway * 100 : null },
   };
 }
 
@@ -169,12 +169,12 @@ async function main() {
         league: lgName,
         home: m.mhn,
         away: m.man,
-        kickoff,
+        kickoff, kickoffMs: Number(m.mgt),
         line,
         rawLine: String(spGrp.hl.hv || ""),
         totalLine,
         side: sideLabel,
-        odds: +oddsVal.toFixed(2),
+        odds: oddsVal,
         pHomeMl: evalRes.pHome,
         muSpread: evalRes.mu,
         pWin: s.pWin,
@@ -199,7 +199,7 @@ async function main() {
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("nba_scanned=" + rows.length + " candidates=" + good.length);
-  for (const r of good.slice(0, 10)) console.log(JSON.stringify(r));
+  for (const r of process.argv.includes("--all-offers") ? rows : good.slice(0, 10)) console.log(JSON.stringify(r));
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
 }
 

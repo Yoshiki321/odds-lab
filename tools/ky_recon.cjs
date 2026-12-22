@@ -89,9 +89,7 @@ function classify(rows) {
   const unc = await unsettledCount();
   const rows = await orders();
   const cls = classify(rows);
-  const ledgerFile = path.join(EXP, "ledger_user_orders.json");
-  let ledger = [];
-  try { ledger = JSON.parse(fs.readFileSync(ledgerFile, "utf8")); } catch { ledger = []; }
+  const ledger = require("./order_ledger.cjs").readBook().rows;
 
   const out = {
     checkedAt: new Date().toISOString(),

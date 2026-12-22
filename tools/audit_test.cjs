@@ -1,0 +1,98 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { readBook, updateBook, finishReservation, receiptState, reconcileRows } = require("./order_ledger.cjs");
+const { calcSettledPnl } = require("./ky_settle_ledger.cjs");
+const { residualQuote } = require("./residual_inference.cjs");
+const { evaluateSignalGate, evaluatePaperQuote } = require("./ky_signal_gate.cjs");
+const { teamMatch } = require("./match_crosswalk.cjs");
+const { sizeCandidates } = require("./ky_auto_executor.cjs");
+const { evaluateCrossBookEdge } = require("./ky_sharp_scan.cjs");
+
+test("回执须同时满足业务成功、订单号和有效状态", () => {
+  const ok = { code: "0000000" };
+  const receipt = { orderDetailRespList: [{ orderNo: "1234567891234567", orderStatusCode: 1 }] };
+  assert.equal(receiptState(200, ok, receipt).state, "accepted");
+  for (const args of [[500, ok, receipt], [200, null, null], [200, ok, {}], [200, ok, { orderDetailRespList: [{}] }],
+    [200, ok, { orderDetailRespList: [{ orderNo: 123, orderStatusCode: 99 }] }]]) {
+    assert.equal(receiptState(...args).state, "unknown");
+  }
+  const refused = { code: "ERROR", success: false };
+  assert.equal(receiptState(200, refused, refused).state, "rejected");
+});
+
+test("对象账本保留历史与元数据，超时保留在途，损坏拒写", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "odds-test-")), "orders.json");
+  const row = { status: "open", amount: 20, at: new Date().toISOString(), betNo: "a" };
+  fs.writeFileSync(file, JSON.stringify({ orders: [row], version: 3 }));
+  updateBook(rows => rows.push({ ...row, decisionId: "x", receiptState: "unknown", betNo: null }), file);
+  assert.equal(finishReservation("x", { state: "unknown" }, file).status, "open");
+  assert.equal(JSON.parse(fs.readFileSync(file)).version, 3);
+  assert.deepEqual(readBook(file).rows[0], row);
+  assert.equal(readBook(file).rows.length, 2);
+  fs.writeFileSync(file, "{}");
+  assert.throws(() => updateBook(() => {}, file));
+  assert.equal(fs.readFileSync(file, "utf8"), "{}");
+});
+
+test("对账精确匹配第二条明细，未知码不释放，重复结算幂等", () => {
+  const rows = [{ betNo: "b", amount: 20, odds: 2, status: "open" }];
+  const records = [{ orderStatus: 1, profitAmount: 888, detailList: [{ betNo: "a", betResult: 4 }, { betNo: "b", betResult: 99 }] }];
+  assert.equal(reconcileRows(rows, records, calcSettledPnl), 0);
+  assert.equal(rows[0].status, "open");
+  records[0].detailList[1].betResult = 6;
+  assert.equal(reconcileRows(rows, records, calcSettledPnl), 1);
+  assert.equal(rows[0].pnl, -10);
+  assert.equal(reconcileRows(rows, records, calcSettledPnl), 0);
+});
+
+test("三态净收益、跨线折减与滑价共用一套门禁", () => {
+  const nowMs = Date.now();
+  const candidate = { odds: 2, confirmOdds30s: 2, modelProb: 0.42, pPush: 0.2, kickoffMs: nowMs + 3600000 };
+  const args = { nowMs, minEv: 0.01, model: { generatedAt: nowMs, verified: true, oosBeatsBaseline: true }, candidate };
+  const gate = evaluateSignalGate(args);
+  assert.ok(gate.isSignal && Math.abs(gate.ev - 0.04) < 1e-9);
+  candidate.haircut = 0.008;
+  assert.ok(Math.abs(evaluatePaperQuote(args).ev - 0.032) < 1e-9);
+  candidate.confirmOdds30s = 1.92;
+  assert.equal(evaluateSignalGate(args).isSignal, false);
+  candidate.confirmOdds30s = null;
+  assert.equal(evaluatePaperQuote(args).ok, false);
+});
+
+test("同线有退本可能时，缺少分布不得假定走水率为零", () => {
+  const nowMs = Date.now();
+  const r = evaluateCrossBookEdge({sport:"football",market:"ah",side:"主",line:0,odds:2},
+    {sport:"football", updatedMs:nowMs, spread:{line:0, fairProbs:[0.51,0.49]}}, {nowMs});
+  assert.equal(r.ok, false);
+  assert.ok(Math.abs(r.conditionalEvPct - 2) < 1e-8, JSON.stringify(r));
+});
+
+test("跨梯队匹配和最低额覆盖比例上限均被拦截", () => {
+  for (const name of ["Arsenal Women", "Arsenal U19", "Arsenal B"]) assert.equal(teamMatch("Arsenal", name), false);
+  assert.equal(teamMatch("Chelsea U19", "Chelsea U21"), false);
+  const risk = { singleMin: 20, singleMax: 100, dailyMaxRisk: 100, maxConcurrentOpenRisk: 100, experimentMaxLoss: 100 };
+  const quotes = [{ev:4, odds:2.08},{ev:3, odds:2}];
+  const metrics = { dailyStake:0, openRisk:0, realizedLoss:0 };
+  assert.equal(sizeCandidates(quotes,{bankroll:100,risk,metrics}).length,0);
+  const sized = sizeCandidates(quotes,{bankroll:200,risk,metrics});
+  assert.deepEqual(sized.map(x => x.actualFrac), [0.1]);
+});
+
+test("推断绑定目标与输入版本，权重、温度及方向确实改变结果", () => {
+  const now = Date.now();
+  const model = { model:"football_residual_ah_v2", target:"ah", featureVersion:"football-residual-v3", generatedAt:now,
+    temperature:2, weights:{w_mkt:1,w_stat_diff:0,w_delta_logit:0,w_fatigue:0,w_sot_diff:0,bias:0} };
+  const offer = {sport:"football",mid:"123",line:0,kickoffMs:now+3600000,side:"主",pPush:0.2,odds:2};
+  const f = {mid:"123",line:0,pPush:0.2,kickoffMs:offer.kickoffMs,asOfMs:now,target:"ah",featureVersion:model.featureVersion,x:[2*Math.log(3),0,0,0,0]};
+  assert.ok(Math.abs(residualQuote(model,offer,f,now).pWin-0.6)<1e-10);
+  assert.ok(Math.abs(residualQuote(model,{...offer,side:"客"},f,now).pWin-0.2)<1e-10);
+  model.weights.w_mkt = 0;
+  assert.equal(residualQuote(model,offer,f,now).pWin,0.4);
+  for (const change of [{target:"home"},{line:1},{mid:"456"},{asOfMs:now+1},{featureVersion:"old"},{x:[0]}]) {
+    assert.equal(residualQuote(model,offer,{...f,...change},now),null);
+  }
+});

@@ -3,15 +3,11 @@
  * 用法: node tools/ky_settle_ledger.cjs
  */
 "use strict";
-const fs = require("node:fs");
-const path = require("node:path");
 const https = require("node:https");
 const zlib = require("node:zlib");
 const auth = require("./ky_api_auth.cjs");
 
-const ROOT = path.resolve(__dirname, "..");
-const EXP = path.join(ROOT, "data", "experiment_survival_100");
-const LEDGER = path.join(EXP, "ledger_user_orders.json");
+const { readBook, updateBook, reconcileRows } = require("./order_ledger.cjs");
 const HTTP_TIMEOUT_MS = 15000;
 
 const unwrap = (x) => {
@@ -87,28 +83,13 @@ async function main() {
       process.exit(1);
     }
     const d = unwrap(raw);
-    const list = (d && d.records) || [];
+    const list = d?.records ?? d?.data?.records ?? [];
     recs.push(...list);
     if (!d || !d.hasNext || list.length < 50) break;
   }
 
-  const L = JSON.parse(fs.readFileSync(LEDGER, "utf8"));
-  let changed = 0;
-  for (const e of L) {
-    if (e.status !== "open") continue;
-    const rec = recs.find((r) => String(r.orderNo) === String(e.betNo) || (r.detailList || []).some((x) => String(x.betNo) === String(e.betNo)));
-    if (!rec) continue;
-    const x = (rec.detailList || [])[0] || {};
-    const br = Number(x.betResult);
-    if (!br || String(rec.orderStatus) === "0") continue;
-    e.status = "settled";
-    e.result = br;
-    e.settledAt = new Date().toISOString();
-    e.pnl = calcSettledPnl(e.amount, e.odds, br, x.backAmount ?? rec.backAmount);
-    changed++;
-    console.log(`settled ${e.betNo} ${e.event} result=${br} pnl=${e.pnl}`);
-  }
-  if (changed) auth.atomicWrite(LEDGER, JSON.stringify(L, null, 2));
+  const changed = updateBook(rows => reconcileRows(rows, recs, calcSettledPnl));
+  const L = readBook().rows;
   const bal = JSON.parse(await get(origin + "/yewu12/user/amount?t=" + Date.now(), t.headers));
   const open = L.filter((x) => x.status === "open");
   console.log(JSON.stringify({ ok: true, settled: changed, balance: bal.data && bal.data.amount, open: open.length, openRisk: open.reduce((s, x) => s + Number(x.amount), 0) }, null, 1));

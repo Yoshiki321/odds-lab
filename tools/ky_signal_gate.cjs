@@ -13,7 +13,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { calcBinaryEV, calcHandicapOrTotalEV, fractionalKelly } = require("./pricing.cjs");
+const { calcThreeStateEV, calcBinaryEV, calcHandicapOrTotalEV, fractionalKelly } = require("./pricing.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
@@ -33,15 +33,25 @@ const finite = (x) => typeof x === "number" && Number.isFinite(x);
  * 纯函数五门禁校验
  * @param {object} ctx { model, candidate, nowMs, minEv }
  */
-function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFAULT_MIN_EV, minRemainMin = 30 }) {
+function evaluateSignalGate(args) {
+  return evaluate(args, true);
+}
+
+// 模拟盘仍执行价格与时间复核，但不具备任何实盘授权能力。
+function evaluatePaperQuote(args) {
+  const { isSignal, ...result } = evaluate(args, false);
+  return { ...result, ok: isSignal };
+}
+
+function evaluate({ model, candidate, nowMs = Date.now(), minEv = DEFAULT_MIN_EV, minRemainMin = 30 }, requireModel) {
   const reasons = [];
   let ev = null;
   let kellyFrac = 0;
 
   // 门槛 1：验证模型
-  if (!model) {
+  if (requireModel && !model) {
     reasons.push("无已验证模型文件 → 不可计算，信号门保持关闭");
-  } else {
+  } else if (requireModel) {
     if (model.verified !== true) reasons.push("模型 verified != true（未通过样本外准入门槛）");
     if (!finite(model.generatedAt) || model.generatedAt > nowMs || nowMs - model.generatedAt > FRESH_MAX) {
       reasons.push("模型文件时间戳非法或已过期（>6h 或未来时间）");
@@ -52,6 +62,7 @@ function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFA
   // 门槛 2–5：实时盘口、精确 EV > minEv、时间窗 [30min, 8h]、盘口线一致
   if (candidate) {
     const { kickoffMs, predictMs, modelProb, probAtLine, line, odds, confirmOdds30s, isSuspended, kyLine, jcLine } = candidate;
+    if (candidate.pPush !== undefined && (!finite(confirmOdds30s) || confirmOdds30s <= 1 || !finite(odds) || odds <= 1)) reasons.push("缺少有效的二次报价");
     if (isSuspended === true) reasons.push("目标盘口已封盘/挂起");
 
     // 若提供了 +30s 滑点确认价，取两者中更保守的赔率算 EV
@@ -60,6 +71,10 @@ function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFA
       reasons.push("实时赔率缺失或无效");
     } else if (typeof probAtLine === "function" && finite(line)) {
       ev = calcHandicapOrTotalEV(line, effOdds, probAtLine);
+    } else if (candidate.pPush !== undefined) {
+      const { pPush, haircut = 0 } = candidate;
+      const raw = calcThreeStateEV({ pWin: modelProb, pPush, pLose: 1 - pPush - modelProb }, effOdds);
+      if (raw != null && finite(haircut) && haircut >= 0) ev = raw - haircut;
     } else if (finite(modelProb) && modelProb > 0 && modelProb < 1) {
       ev = calcBinaryEV(modelProb, effOdds);
     } else {
@@ -90,7 +105,7 @@ function evaluateSignalGate({ model, candidate, nowMs = Date.now(), minEv = DEFA
     if (kyLine != null && jcLine != null && Number(kyLine) !== Number(jcLine)) {
       reasons.push(`开云盘口线(${kyLine})与参考盘口线(${jcLine})不一致`);
     }
-  } else if (model && reasons.length === 0) {
+  } else if (reasons.length === 0) {
     reasons.push("模型已验证但未提供实时盘口候选");
   }
 
@@ -135,6 +150,6 @@ function main() {
   process.stdout.write(`${ts} ${isSignal ? "SIGNAL" : "NO_SIGNAL"} reasons=${reasons.length}\n`);
 }
 
-module.exports = { evaluateSignalGate, WIN_MIN, WIN_MAX, FRESH_MAX, DEFAULT_MIN_EV };
+module.exports = { evaluateSignalGate, evaluatePaperQuote, WIN_MIN, WIN_MAX, FRESH_MAX, DEFAULT_MIN_EV };
 
 if (require.main === module) main();

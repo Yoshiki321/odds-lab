@@ -13,12 +13,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const auth = require("./ky_api_auth.cjs");
+const { updateBook, finishReservation, receiptState } = require("./order_ledger.cjs");
+const { evaluateSignalGate } = require("./ky_signal_gate.cjs");
+const { residualQuote } = require("./residual_inference.cjs");
+const { computeRiskMetrics, sizeCandidates, checkCircuitBreakers } = require("./ky_auto_executor.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
-const BJ = 8 * 3600_000;
-const bjDate = (ms = Date.now()) => new Date(ms + BJ).toISOString().slice(0, 10);
 const unwrap = (t) => { const j = JSON.parse(t); return typeof j.data === "string" && j.data.startsWith("H4sI") ? JSON.parse(zlib.gunzipSync(Buffer.from(j.data, "base64")).toString("utf8")) : j; };
 const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, rejected: reason, ...(extra || {}) }, null, 1)); process.exit(1); };
 
@@ -26,12 +28,12 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
   if (process.env.ALLOW_LIVE_BET !== "YES_I_CONFIRM") {
     deny("真实下单已锁定：需显式设置环境变量 ALLOW_LIVE_BET=YES_I_CONFIRM");
   }
-  const [mid, hpidWanted, otWanted, amountStr, expOddsStr, expLineStr] = process.argv.slice(2);
+  const [mid, hpidWanted, otWanted, amountStr, expOddsStr, expLineStr, context] = process.argv.slice(2);
   if (!mid || !hpidWanted || !otWanted || !amountStr || !expOddsStr) deny("参数不全：需要 mid hpid ot amount 预期赔率 [预期线位]");
   const amount = Number(amountStr);
   const expOdds = Number(expOddsStr);
   const expLine = expLineStr === undefined ? null : String(expLineStr);
-  if (!Number.isFinite(amount) || amount <= 0) deny("金额无效");
+  if (!Number.isSafeInteger(amount) || amount <= 0) deny("金额无效");
   if (!Number.isFinite(expOdds) || expOdds <= 1) deny("预期赔率无效");
 
   let caps;
@@ -49,8 +51,8 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
   // 1) 拉实时盘口
   const body = JSON.parse(t1.post || "{}"); body.mid = String(mid);
   const o = unwrap(await (await fetch(t1.url, { method: t1.method, headers: t1.headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) })).text());
-  const m = (o.data || [])[0];
-  if (!m) deny("场次不存在或已结束");
+  const m = (Array.isArray(o) ? o : o?.data || [])[0];
+  if (!m || String(m.mid) !== mid || !(Number(m.mgt) > Date.now())) deny("场次不符、开赛时间未知或已开赛");
 
   const groups = ((m.playData && m.playData.length ? m.playData : m.hpsData) || []).flatMap((x) => x.hps || []);
   const g = groups.find((x) => String(x.hpid) === String(hpidWanted));
@@ -60,7 +62,9 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
   if (!opt) deny("无该方向", { options: g.hl.ol.map((x) => x.ot) });
 
   const curOdds = Number(opt.ov) / 100000;
-  const curLine = String(g.hl.hv || "");
+  const curLine = String(g.hl.hv ?? "");
+  if (!Number.isFinite(curOdds) || curOdds <= 1 || curOdds < expOdds || opt.isSuspended || g.hl.isSuspended) deny("报价缺失、恶化或盘口挂起");
+  if (["4", "39"].includes(hpidWanted) && (expLine == null || parseKaiyunLine(expLine) == null)) deny("缺少有效的让球线");
   if (Math.abs(curOdds - expOdds) > 0.10) deny("赔率偏差超 0.10，拒绝", { expect: expOdds, now: curOdds });
   if (expLine !== null) {
     const nCur = parseKaiyunLine(curLine);
@@ -84,44 +88,39 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
     }
   } catch {}
 
-  const ledgerFile = path.join(EXP, "ledger_user_orders.json");
-  let ledger;
-  try {
-    const raw = JSON.parse(fs.readFileSync(ledgerFile, "utf8"));
-    ledger = Array.isArray(raw) ? raw : (Array.isArray(raw.orders) ? raw.orders : null);
-  } catch (e) {
-    deny("真实账本文件缺失或损坏，拒绝下单（Fail-Closed）", { file: ledgerFile, error: e.message });
+  const auto = context ? JSON.parse(context) : null;
+  const now = Date.now();
+  const decisionId = "EXP100-" + require("node:crypto").randomUUID();
+  const sport = String(m.csid) === "2" ? "nba" : "football";
+  let gate;
+  const intent = { decisionId, mid, at: new Date(now).toISOString(), sport, league: m.tnjc,
+    event: m.mhn + " vs " + m.man, market: g.hpn || g.hpid, side: opt.onb || opt.ot,
+    line: parseKaiyunLine(curLine), amount, odds: curOdds, receiptState: "unknown", status: "open", pnl: null };
+  const nba = sport === "nba";
+  const home = !nba && hpidWanted === "1" && otWanted === "1";
+  if (!home && (hpidWanted !== (nba ? "39" : "4") || !["1", "2"].includes(otWanted))) {
+    deny("缺少该玩法和方向的独立验证模型");
   }
-  if (!Array.isArray(ledger)) deny("真实账本格式异常（Fail-Closed）");
-
-  const today = bjDate();
-  const openRisk = ledger
-    .filter((x) => x.status === "open" || x.result === "open")
-    .reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const dailyStake = ledger
-    .filter((x) => {
-      const ts = x.at || x.placedAt || x.date || "";
-      const d = typeof ts === "string" && ts.length >= 10 ? (ts.includes("T") ? bjDate(Date.parse(ts)) : ts.slice(0, 10)) : "";
-      return d === today;
-    })
-    .reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  const realizedPnl = ledger.reduce((s, x) => s + (Number(x.pnl) || 0), 0);
-  // 修正正负号：亏损为正数 realizedLoss = max(0, -realizedPnl)，严禁越亏放行越大
-  const realizedLoss = Math.max(0, -realizedPnl);
-
-  const gate = {
-    singleMin: amount >= singleMin,
-    singleMax: amount <= caps.singleMax,
-    balanceOk: amount <= balance,
-    open: openRisk + amount <= caps.maxConcurrentOpenRisk,
-    daily: dailyStake + amount <= caps.dailyMaxRisk,
-    cumulative: realizedLoss + openRisk + amount <= caps.experimentMaxLoss,
-    openCount,
-  };
-  if (!gate.singleMax) deny("超单注上限", { amount, cap: caps.singleMax });
-  if (!gate.open) deny("超未结敞口上限", { openRisk, amount, cap: caps.maxConcurrentOpenRisk });
-  if (!gate.daily) deny("超当日风险上限", { dailyStake, amount, cap: caps.dailyMaxRisk });
-  if (!gate.cumulative) deny("超累计亏损上限", { realizedLoss, openRisk, amount, cap: caps.experimentMaxLoss });
+  const minEv = auto?.minEv ?? 0.025;
+  const minRemainMin = auto?.minRemainMin ?? 30;
+  const pick = auto?.pick ?? { sport, mid, line: home ? 0 : intent.line, market: home ? "1x2" : "spread",
+    side: otWanted === "1" ? "主" : "客", kickoffMs: Number(m.mgt) };
+  if (String(pick.mid) !== mid || pick.sport !== sport || pick.line !== (home ? 0 : intent.line) ||
+      home !== (pick.market === "1x2") || otWanted !== (pick.side === "主" ? "1" : "2") ||
+      !Number.isFinite(minEv) || minEv < 0 || !(minRemainMin > 0) ||
+      pick.kickoffMs !== Number(m.mgt)) deny("预测与成交标的不匹配");
+  const filename = nba ? "basketball_verified.json" : home ? "football_residual_v1.json" : "football_residual_ah_v2.json";
+  const model = JSON.parse(fs.readFileSync(path.join(EXP, "model", filename), "utf8"));
+  if (model.verified !== true || model.oosBeatsBaseline !== true) deny("模型未通过样本外验证");
+  const features = JSON.parse(fs.readFileSync(path.join(EXP, "runtime", "residual_features.json"), "utf8"))[mid];
+  const q = residualQuote(model, { ...pick, odds: curOdds }, features, now);
+  if (!q || (auto && JSON.stringify(q.prediction) !== JSON.stringify(pick.prediction))) deny("预测版本或输入已变化");
+  const final = evaluateSignalGate({ model, nowMs: now, minEv, minRemainMin,
+    candidate: { modelProb: q.pWin, pPush: q.pPush, odds: curOdds, confirmOdds30s: curOdds,
+      kickoffMs: q.kickoffMs, predictMs: features.asOfMs, jcLine: features.line, kyLine: pick.line } });
+  if (!final.isSignal) deny("成交价门禁未通过", { reasons: final.reasons });
+  Object.assign(intent, { prediction: q.prediction, evPct: q.ev, actualFrac: amount / balance,
+    kellyFrac: pick.kellyFrac, side: pick.side + curLine, mode: "live" });
 
   // 3) 构造并提交（一次，acceptOdds=1 拒绝自动接受更差赔率）
   const oid = String(opt.oid), hid = String(g.hl.hid);
@@ -149,21 +148,37 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
     url: new URL(t1.url).origin + "/yewu13/v1/betOrder/betPB?t=" + Date.now(),
     method: "POST", headers: t1.headers,
   };
-  const resp = await fetch(bt.url, { method: "POST", headers: { ...bt.headers, "content-type": "application/json" }, body: JSON.stringify(bet), signal: AbortSignal.timeout(15000) });
-  const txt = await resp.text();
-  let parsed; try { parsed = unwrap(txt); } catch { parsed = { raw: txt.slice(0, 300) }; }
-
-  const rec = {
-    decisionId: `EXP100-AUTO-${mid}-${Date.now()}`,
-    at: new Date().toISOString(),
-    intent: { mid, league: m.tnjc, home: m.mhn, away: m.man, line: curLine, market: g.hpn || g.hpid, side: opt.onb || opt.ot, odds: curOdds, amount },
-    gate, balanceBefore: balance, openCountBefore: openCount,
-    receipt: parsed,
-  };
-  const dir = path.join(EXP, "decisions");
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${rec.decisionId}.json`), JSON.stringify(rec, null, 2), "utf8");
-
-  console.log(JSON.stringify({ submitted: true, status: resp.status, intent: rec.intent, gate, receipt: parsed, note: "只提交一次；结算以 ky_recon 为准" }, null, 1));
-  process.exit(0);
+  updateBook(rows => {
+    if (rows.some(r => r.receiptState === "unknown" || (r.status === "open" && !r.orderNo && !r.betNo))) {
+      throw new Error("存在结果未确认的订单，请先对账");
+    }
+    const metrics = computeRiskMetrics(rows);
+    if (metrics.seenMids.has(mid)) throw new Error("同场已有记录");
+    if (fs.existsSync(path.join(EXP, "runtime", "KILL_SWITCH"))) throw new Error("已熔断");
+    const riskCheck = checkCircuitBreakers({ mode: "live", allowLiveEnv: process.env.ALLOW_LIVE_BET,
+      model, expectedTarget: home ? "home" : nba ? "spread" : "ah", metrics, risk: caps, balance });
+    if (!riskCheck.ok) throw new Error(riskCheck.reasons.join("，"));
+    gate = {
+      single: amount >= singleMin && amount <= caps.singleMax,
+      open: metrics.openRisk + amount <= caps.maxConcurrentOpenRisk,
+      daily: metrics.dailyStake + amount <= caps.dailyMaxRisk,
+      cumulative: metrics.realizedLoss + metrics.openRisk + amount <= caps.experimentMaxLoss,
+    };
+    if (!Object.values(gate).every(Boolean)) throw new Error("账本额度不足");
+    const [size] = sizeCandidates([{ ev: intent.evPct, odds: curOdds }], { bankroll: balance, risk: caps, metrics });
+    if (!size || size.stake < amount) throw new Error("成交价或余额变化导致超额");
+    intent.kellyFrac = size.kellyFrac;
+    rows.push(intent);
+  });
+  let receipt = { state: "unknown" };
+  try {
+    const resp = await fetch(bt.url, { method: "POST", headers: { ...bt.headers, "content-type": "application/json" },
+      body: JSON.stringify(bet), signal: AbortSignal.timeout(15000) });
+    const text = await resp.text();
+    receipt = receiptState(resp.status, JSON.parse(text), unwrap(text));
+  } catch { /* 超时或解包失败时保留预占额度，禁止重发。 */ }
+  const entry = finishReservation(decisionId, receipt);
+  const rec = { submitted: receipt.state === "accepted", state: receipt.state, entry, gate, balanceBefore: balance, openCountBefore: openCount };
+  auth.atomicWrite(path.join(EXP, "decisions", decisionId + ".json"), JSON.stringify(rec, null, 2));
+  console.log(JSON.stringify(rec));
 })().catch((e) => { console.error("ERR " + e.message); process.exit(1); });

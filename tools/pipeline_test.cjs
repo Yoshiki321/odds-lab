@@ -806,10 +806,11 @@ test("跨庄策略赛前时间窗对齐：sharp默认15min放行29.9min临场信
 });
 
 // 39. Sizing floor aligned to user-authorized 1% min EV (12-22 05:25 +4.00% / 07:27 +2.95% candidates)
-test("资金分配层对齐1%门槛：+4.00%/2.08与+2.95%/2.07按20元最小注放行，+1.0%/2.0仍归零", () => {
+test("最小注无法满足单笔与窗口比例上限时跳过，额度足够时保留最低额", () => {
   const risk = { singleMin: 20, singleMax: 1000000, maxConcurrentOpenRisk: 30, dailyMaxRisk: 100, experimentMaxLoss: 100 };
   const metrics = { openRisk: 0, dailyStake: 0, realizedLoss: 46.85 };
-  const opts = { bankroll: 103.15, risk, metrics };
+  assert.deepEqual(autoExec.sizeCandidates([{ ev: 4, odds: 2.08 }], { bankroll: 103.15, risk, metrics }), []);
+  const opts = { bankroll: 250, risk, metrics };
   const a = autoExec.sizeCandidates([{ mid: "5963161", ev: 4.0, odds: 2.08 }], opts);
   assert.equal(a.length, 1);
   assert.equal(a[0].stake, 20);
