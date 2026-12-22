@@ -109,8 +109,22 @@ test("过期且无存活进程的残留账本锁自动回收，执行器支持�
   assert.equal(len, 1);
   assert.equal(fs.existsSync(lock), false);
 
-  const { parseCliArgs } = require("./ky_auto_executor.cjs");
+  const { parseCliArgs, sanitizeAuditError, computePaperBalance } = require("./ky_auto_executor.cjs");
   const parsed = parseCliArgs(["--mode", "paper", "--strategy", "sharp", "--full-markets", "--paper-bankroll", "500"]);
   assert.equal(parsed.fullMarkets, true);
   assert.equal(parsed.paperBankroll, 500);
+
+  // 存活进程的旧锁不得被误删（防 TOCTOU 误删）
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, at: Date.now() - 120_000 }));
+  fs.utimesSync(lock, past, past);
+  assert.throws(() => updateBook(rows => rows.length, file), /账本写锁被占用/);
+  fs.unlinkSync(lock);
+
+  // 审计错误脱敏与模拟盘余额跨运行累计
+  const leaked = 'ERR Authorization: Bearer secret_jwt_123 {"checkid":"ck999","token":"tk888"} https://a.b/?apiKey=key777&ok=1';
+  const clean = sanitizeAuditError(leaked);
+  assert.doesNotMatch(clean, /secret_jwt_123|ck999|tk888|key777/);
+  assert.match(clean, /\[REDACTED\]/);
+  assert.equal(computePaperBalance(200, { realizedPnl: 35.5, openRisk: 40 }), 195.5);
+  assert.equal(computePaperBalance(200, { realizedPnl: -180, openRisk: 50 }), 0);
 });

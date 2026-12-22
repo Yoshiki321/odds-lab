@@ -60,6 +60,25 @@ function readJson(fp, fallback) {
   try { return JSON.parse(fs.readFileSync(fp, "utf8")); } catch { return fallback; }
 }
 
+/** 审计错误脱敏：屏蔽 Bearer/Token/Cookie/API Key/认证头等敏感凭据，避免写入审计日志 */
+function sanitizeAuditError(raw, maxLen = 300) {
+  return String(raw || "")
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
+    .replace(/([?&](?:api[_-]?key|token|checkid|request[-_]?code|requestid|secret|password|cookie)=)[^&\s"'\])}]+/gi, "$1[REDACTED]")
+    .replace(/("?(?:authorization|cookie|checkid|request[-_]?code|requestid|token|api[_-]?key|password|secret|x-api-[a-z0-9-]+)"?\s*[:=]\s*"?)[^"\s,;}\]]+/gi, "$1[REDACTED]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+/** 模拟盘可用余额（跨运行累计：初始本金 + 历史已实现盈亏 - 当前在途敞口，与实盘可用余额口径一致） */
+function computePaperBalance(baseBankroll, metrics) {
+  const base = Number.isFinite(baseBankroll) && baseBankroll > 0 ? baseBankroll : 0;
+  const realized = Number.isFinite(metrics?.realizedPnl) ? metrics.realizedPnl : 0;
+  const openRisk = Number.isFinite(metrics?.openRisk) ? metrics.openRisk : 0;
+  return Math.max(0, +(base + realized - openRisk).toFixed(2));
+}
+
 function appendAudit(event, payload = {}) {
   fs.mkdirSync(RT, { recursive: true });
   const rec = { at: new Date().toISOString(), atBJ: bjStr(), event, ...payload };
@@ -439,15 +458,17 @@ async function main() {
     if (!Array.isArray(ledger)) throw new Error("账本格式异常");
 
     const defaultPaperBankroll = Math.max(Number(risk?.initialCapital ?? 100), Number(risk?.singleMin ?? 20) * 10);
-    let balance = opts.mode === "live"
-      ? Number(risk?.initialCapital ?? 100)
-      : (Number.isFinite(opts.paperBankroll) && opts.paperBankroll > 0 ? opts.paperBankroll : defaultPaperBankroll);
+    const basePaperBankroll = Number.isFinite(opts.paperBankroll) && opts.paperBankroll > 0 ? opts.paperBankroll : defaultPaperBankroll;
+    let balance = Number(risk?.initialCapital ?? 100);
     if (opts.mode === "live") {
       ledger = await reconcileLiveLedger(cred, ledger);
       balance = await fetchLiveBalance(cred);
     }
 
     let metrics = computeRiskMetrics(ledger);
+    if (opts.mode !== "live") {
+      balance = computePaperBalance(basePaperBankroll, metrics);
+    }
     const cb = checkCircuitBreakers({
       mode: opts.mode,
       killSwitchActive,
@@ -652,7 +673,7 @@ async function main() {
         ledger.push(entry);
         auth.atomicWrite(PAPER_LEDGER_FILE, JSON.stringify(ledger, null, 2));
         metrics = computeRiskMetrics(ledger);
-        balance = Math.max(0, balance - pick.stake);
+        balance = computePaperBalance(basePaperBankroll, metrics);
         appendAudit("PAPER_BET", entry);
         executed.push(entry);
         continue;
@@ -676,7 +697,7 @@ async function main() {
         balance = Math.max(0, balance - pick.stake);
         appendAudit("LIVE_BET_OK", res.entry);
       } catch (e) {
-        const detail = String(e?.stderr || e?.stdout || e?.message || "").replace(/\s+/g, " ").slice(0, 300);
+        const detail = sanitizeAuditError(e?.stderr || e?.stdout || e?.message || "", 300);
         appendAudit("LIVE_BET_CHECK_REQUIRED", { mid: pick.mid, status: e?.status ?? null, error: detail });
         break;
       }
@@ -688,10 +709,10 @@ async function main() {
   }
 }
 
-module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs, buildDecisionExplain };
+module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs, buildDecisionExplain, sanitizeAuditError, computePaperBalance };
 if (require.main === module) {
   main().catch((e) => {
-    appendAudit("FATAL", { error: String(e.message).slice(0, 200) });
+    appendAudit("FATAL", { error: sanitizeAuditError(e.message, 200) });
     console.error("ERR " + e.message);
     process.exit(1);
   });

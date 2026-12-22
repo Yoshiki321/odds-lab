@@ -34,6 +34,54 @@ function isPidAlive(pid) {
   }
 }
 
+function readLockPid(lock) {
+  try {
+    return JSON.parse(fs.readFileSync(lock, "utf8")).pid;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 通过二级清理互斥锁(.reap)做二次确认后再删除僵尸锁，
+ * 避免两个进程同时判定过期时，后一步 unlink 误删对方刚建的新锁（TOCTOU）。
+ */
+function tryReapStaleLock(lock) {
+  let st;
+  try { st = fs.statSync(lock); } catch { return true; }
+  if (Date.now() - st.mtimeMs <= LOCK_STALE_MS) return false;
+  if (isPidAlive(readLockPid(lock))) return false;
+
+  const reapLock = lock + ".reap";
+  let reapFd;
+  try {
+    reapFd = fs.openSync(reapLock, "wx");
+    try { fs.writeSync(reapFd, JSON.stringify({ pid: process.pid, at: Date.now() })); } catch {}
+  } catch (e) {
+    if (e && e.code === "EEXIST") {
+      try {
+        const rst = fs.statSync(reapLock);
+        if (Date.now() - rst.mtimeMs > LOCK_STALE_MS && !isPidAlive(readLockPid(reapLock))) {
+          try { fs.unlinkSync(reapLock); } catch {}
+        }
+      } catch {}
+    }
+    return false;
+  }
+
+  try {
+    let st2;
+    try { st2 = fs.statSync(lock); } catch { return true; }
+    if (Date.now() - st2.mtimeMs <= LOCK_STALE_MS) return false;
+    if (isPidAlive(readLockPid(lock))) return false;
+    try { fs.unlinkSync(lock); } catch {}
+    return true;
+  } finally {
+    try { fs.closeSync(reapFd); } catch {}
+    try { fs.unlinkSync(reapLock); } catch {}
+  }
+}
+
 function acquireBookLock(lock) {
   for (let attempt = 0; attempt < LOCK_RETRY_MAX; attempt++) {
     try {
@@ -42,17 +90,7 @@ function acquireBookLock(lock) {
       return fd;
     } catch (e) {
       if (!e || e.code !== "EEXIST") throw e;
-      try {
-        const st = fs.statSync(lock);
-        if (Date.now() - st.mtimeMs > LOCK_STALE_MS) {
-          let ownerPid = null;
-          try { ownerPid = JSON.parse(fs.readFileSync(lock, "utf8")).pid; } catch {}
-          if (!isPidAlive(ownerPid)) {
-            try { fs.unlinkSync(lock); } catch {}
-            continue;
-          }
-        }
-      } catch {}
+      if (tryReapStaleLock(lock)) continue;
       const until = Date.now() + LOCK_RETRY_MS;
       while (Date.now() < until) { /* 短退避等待并发写锁释放 */ }
     }
