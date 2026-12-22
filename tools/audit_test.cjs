@@ -121,9 +121,9 @@ test("过期且无存活进程的残留账本锁自动回收，执行器支持�
   fs.unlinkSync(lock);
 
   // 审计错误脱敏与模拟盘余额跨运行累计
-  const leaked = 'ERR Authorization: Bearer secret_jwt_123 {"checkid":"ck999","token":"tk888"} https://a.b/?apiKey=key777&ok=1';
+  const leaked = 'ERR Authorization: Bearer secret_jwt_123 Authorization: Basic dXNlcjpwYXNz {"checkid":"ck999","token":"tk888"} https://a.b/?apiKey=key777&ok=1';
   const clean = sanitizeAuditError(leaked);
-  assert.doesNotMatch(clean, /secret_jwt_123|ck999|tk888|key777/);
+  assert.doesNotMatch(clean, /secret_jwt_123|dXNlcjpwYXNz|ck999|tk888|key777/);
   assert.match(clean, /\[REDACTED\]/);
   assert.equal(computePaperBalance(200, { realizedPnl: 35.5, openRisk: 40 }), 195.5);
   assert.equal(computePaperBalance(200, { realizedPnl: -180, openRisk: 50 }), 0);
