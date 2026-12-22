@@ -414,7 +414,7 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     if (sharpRef.spread && Math.abs(sharpRef.spread.line - kyLine) <= 1e-6) {
       // 同线直接用尖盘保守去水公允胜率（最稳健，零模型误差）
       pWin = kyOffer.side === "主" ? sharpRef.spread.fairProbs[0] : sharpRef.spread.fairProbs[1];
-      pPush = 0; // 两项去水概率已是条件胜率（扣除走水后），直接 p*O - 1 等价净期望
+      pPush = 0; // 条件胜率须在下方扣除退本份额
       sameLine = true;
       sharpLine = sharpRef.spread.line;
       sharpBook = sharpRef.spread.book || sharpBook;
@@ -517,6 +517,25 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
   }
 
   if (!Number.isFinite(pWin) || pWin <= 0 || pWin >= 1) return reject("公允概率计算异常");
+  if (sameLine && mkt !== "1x2" && Math.abs(kyLine % 1) !== 0.5) {
+    const cond = pWin;
+    if (sport === "football" && sharpRef.h2h) {
+      const ou = sharpRef.total ? { line: sharpRef.total.line, pOver: sharpRef.total.fairProbs[0] } : null;
+      const fit = fitDixonColesJoint(sharpRef.h2h.fairProbs, ou, DC_RHO);
+      if (fit && fit.err <= 0.012) {
+        const mat = dcScoreMatrix(fit.lh, fit.la, DC_RHO, 12);
+        pPush = (mkt === "ah" ? dcHandicapProbs(mat, kyLine) : dcTotalProbs(mat, kyLine))?.pPush;
+      }
+    } else if (sport === "nba" && Number.isInteger(kyLine)) {
+      const spread = mkt === "spread";
+      const ref = spread ? sharpRef.spread : sharpRef.total;
+      const sigma = spread ? SIGMA_NBA_SPREAD : SIGMA_NBA_TOTAL;
+      const mu = (spread ? -kyLine : kyLine) + sigma * normalInvCdf(ref.fairProbs[0]);
+      pPush = (spread ? nbaSpreadProbs(mu, kyLine, sigma) : nbaTotalProbs(mu, kyLine, sigma))?.pPush;
+    }
+    if (!(pPush > 0 && pPush < 1)) return { ...reject("缺少走水估计，仅供条件收益观察"), conditionalEvPct: 100 * (cond * odds - 1) };
+    pWin = cond * (1 - pPush);
+  }
   const pLose = Math.max(0, 1 - pWin - pPush);
   const rawEv = calcThreeStateEV({ pWin, pPush, pLose }, odds);
   if (rawEv === null) return reject("EV 计算失败");
@@ -526,7 +545,7 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     return {
       ok: false,
       reason: `异常超高EV熔断(${(netEv * 100).toFixed(2)}% > ${(cfg.maxEvSanity * 100).toFixed(0)}%，疑似坏点或主客反挂)`,
-      ev: +(netEv * 100).toFixed(2),
+      ev: netEv * 100,
       rawEvPct: +(rawEv * 100).toFixed(2),
       sameLine,
       sharpBook,
@@ -543,9 +562,9 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
     return {
       ok: false,
       reason: `净EV不足(${(netEv * 100).toFixed(2)}% < ${(effectiveMinEv * 100).toFixed(1)}%${lowTag})`,
-      ev: +(netEv * 100).toFixed(2),
-      pWin: +pWin.toFixed(4),
-      pPush: +pPush.toFixed(4),
+      ev: netEv * 100,
+      pWin,
+      pPush,
       sameLine,
       sharpBook,
       sharpLine,
@@ -559,11 +578,11 @@ function evaluateCrossBookEdge(kyOffer, sharpRef, opts = {}) {
   return {
     ok: true,
     reason: null,
-    ev: +(netEv * 100).toFixed(2),
+    ev: netEv * 100,
     rawEvPct: +(rawEv * 100).toFixed(2),
-    haircutPct: +(haircut * 100).toFixed(2),
-    pWin: +pWin.toFixed(4),
-    pPush: +pPush.toFixed(4),
+    haircut, haircutPct: +(haircut * 100).toFixed(2),
+    pWin,
+    pPush,
     sameLine,
     sharpBook,
     sharpLine,
@@ -832,7 +851,7 @@ async function main() {
             kyMarginPct: res.kyMarginPct ?? null, waterGap: res.waterGap ?? null,
             sharpBook: res.sharpBook || sharpRef.sharpBook || null,
             sharpLine: res.sharpLine ?? (sharpRef.spread ? sharpRef.spread.line : (sharpRef.total ? sharpRef.total.line : null)),
-            method: res.method || null, ok: !!res.ok, evPct: res.ev ?? null, rawEvPct: res.rawEvPct ?? null,
+            method: res.method || null, ok: !!res.ok, evPct: res.ev ?? null, conditionalEvPct: res.conditionalEvPct ?? null, rawEvPct: res.rawEvPct ?? null,
             pWin: res.pWin ?? null, pPush: res.pPush ?? null, sameLine: res.sameLine ?? null,
             reason: res.reason || null, minEv: opts.minEv, effectiveMinEvPct: res.effectiveMinEvPct ?? null,
           });
@@ -844,17 +863,17 @@ async function main() {
               league: String(base.tnjc || m.tnjc || ""),
               home: m.mhn,
               away: m.man,
-              kickoff,
+              kickoff, kickoffMs: Number(m.mgt),
               line: kyLine,
               rawLine: String(hc.hl.hv || ""),
               side,
-              odds: +odds.toFixed(2),
+              odds,
               oppOdds: oppOdds ? +oppOdds.toFixed(2) : null,
               kyMarginPct: res.kyMarginPct ?? null,
               waterGap: res.waterGap ?? null,
               pWin: res.pWin,
               pPush: res.pPush,
-              ev: res.ev,
+              ev: res.ev, haircut: res.haircut, requiredEv: res.effectiveMinEvPct / 100,
               sameLine: res.sameLine,
               sharpBook: res.sharpBook,
               sharpLine: res.sharpLine,

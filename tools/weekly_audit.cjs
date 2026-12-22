@@ -73,8 +73,15 @@ function computeTwoWayClv(mainLineRaw, mainA, mainB, closeLineRaw, closeA, close
     if (!(closeA > 1 && closeB > 1)) return null;
     const closingFair = devigPower([closeA, closeB]);
     if (!closingFair) return null;
-    const clvA = calcCLV(mainA, closingFair.probs[0]);
-    const clvB = calcCLV(mainB, closingFair.probs[1]);
+    let exposure = 1;
+    if (Math.abs(mLine % 1) !== 0.5) {
+      if (!closingMat) return null;
+      const p = marketType === "ah" ? dcHandicapProbs(closingMat, mLine) : dcTotalProbs(closingMat, mLine);
+      if (!p) return null;
+      exposure -= p.pPush;
+    }
+    const clvA = exposure * calcCLV(mainA, closingFair.probs[0]);
+    const clvB = exposure * calcCLV(mainB, closingFair.probs[1]);
     return {
       mainLine: mLine,
       closeLine: cLine,
@@ -126,10 +133,10 @@ function computeClvPairs(state) {
     const clvD = calcCLV(mO.d, closingFair.probs[1]);
     const clvA = calcCLV(mO.a, closingFair.probs[2]);
 
-    // 仅在 AH 或 OU 发生移盘时才按需拟合收盘联合矩阵，零额外开销
-    const ahMoved = mO.ah && cO.ah && Math.abs((parseKaiyunLine(mO.ah.line) ?? 0) - (parseKaiyunLine(cO.ah.line) ?? 0)) > 1e-6;
-    const ouMoved = mO.ou && cO.ou && Math.abs((parseKaiyunLine(mO.ou.line) ?? 0) - (parseKaiyunLine(cO.ou.line) ?? 0)) > 1e-6;
-    const closingMat = (ahMoved || ouMoved) ? buildClosingMatrix(cO, closingFair.probs) : null;
+    const needsMatrix = (m, c) => m && c && (parseKaiyunLine(m.line) !== parseKaiyunLine(c.line)
+      || Math.abs(parseKaiyunLine(m.line) % 1) !== 0.5);
+    const closingMat = (needsMatrix(mO.ah, cO.ah) || needsMatrix(mO.ou, cO.ou))
+      ? buildClosingMatrix(cO, closingFair.probs) : null;
 
     const ah = mO.ah && cO.ah
       ? computeTwoWayClv(mO.ah.line, Number(mO.ah.h), Number(mO.ah.a), cO.ah.line, Number(cO.ah.h), Number(cO.ah.a), closingMat, "ah")
@@ -224,4 +231,18 @@ function main() {
 }
 
 module.exports = { parseKaiyunLine, computeClvPairs, renderAuditMarkdown };
-if (require.main === module) main();
+function closingValue({ close, line, odds, home }) {
+  const ah = close?.ah;
+  if (!ah || !Number.isFinite(line) || !Number.isInteger(line * 4) || !(odds > 1)) return null;
+  const fair = devigPower([close.h, close.d, close.a].map(Number));
+  const matrix = fair ? buildClosingMatrix(close, fair.probs) : null;
+  const result = computeTwoWayClv(line, odds, odds, ah.line, Number(ah.h), Number(ah.a), matrix, "ah");
+  return (home ? result?.clvA : result?.clvB) ?? null;
+}
+
+if (require.main === module) {
+  if (process.argv.includes("--closing-values")) {
+    const input = JSON.parse(fs.readFileSync(0, "utf8"));
+    process.stdout.write(JSON.stringify(input.map(closingValue)));
+  } else main();
+}

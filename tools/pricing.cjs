@@ -83,6 +83,7 @@ function devigConservative(odds) {
 
 function calcThreeStateEV(p, execOdds) {
   if (!p || !Number.isFinite(execOdds) || execOdds <= 1) return null;
+  if (![p.pWin, p.pPush, p.pLose].every(x => Number.isFinite(x) && x >= 0 && x <= 1)) return null;
   const sum = p.pWin + p.pPush + p.pLose;
   if (!Number.isFinite(sum) || Math.abs(sum - 1) > 1e-4) return null;
   return p.pWin * (execOdds - 1) - p.pLose;

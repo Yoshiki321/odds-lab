@@ -111,7 +111,16 @@ function normName(s) {
     .replace(/(足球俱乐部|fc|cf|sc|ac|afc)$/i, "");
 }
 
+function squad(name) {
+  const s = String(name || "").normalize("NFKC").toLowerCase();
+  const age = s.match(/u[ -]?(\d{2})(?!\d)/)?.[1] || "";
+  const women = /女足|女子|女队|女$|\b(?:women(?:'s)?|ladies|femenino|w)\b/.test(s);
+  const reserve = /预备|b队|\b(?:reserves?|b|ii)\s*$/.test(s);
+  return [women, reserve, age, /青年|youth/.test(s)].join("/");
+}
+
 function teamMatch(a, b) {
+  if (squad(a) !== squad(b)) return false;
   const na = normName(a);
   const nb = normName(b);
   if (!na || !nb) return false;
@@ -135,6 +144,8 @@ function alignMatch(target, candidates) {
   if (!Number.isFinite(tKo)) return { status: "unmatched", match: null, candidatesCount: 0 };
   const hits = [];
   for (const c of candidates || []) {
+    if (target.sport && c.sport && target.sport !== c.sport) continue;
+    if (target.league && c.league && squad(target.league) !== squad(c.league)) continue;
     const cKo = Number(c.kickoffMs);
     if (!Number.isFinite(cKo)) continue;
     if (Math.abs(cKo - tKo) > MAX_KICKOFF_DIFF_MS) continue;

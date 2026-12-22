@@ -20,6 +20,7 @@ tools/build_training_dataset.py — Odds-Lab 零泄漏训练宽表构建器 & CL
 """
 
 import argparse
+import subprocess
 import glob
 import json
 import math
@@ -251,16 +252,27 @@ def build_wide_rows(football_data_files, xg_index=None):
     return wide
 
 
-def attribute_decisions(ledger_rows, state_obj):
+def attribute_decisions(ledger_rows: list[dict], state_obj: dict) -> list[dict]:
     """结合快照收盘价为每笔脱敏决策计算收盘 CLV 与归因类别"""
     closing_ok = (state_obj or {}).get("closingOk") or {}
     attributed = []
-
-    for row in (ledger_rows or []):
+    requests = []
+    for row in ledger_rows or []:
+        side = str(row.get("side") or "")
+        close = (closing_ok.get(str(row.get("mid"))) or {}).get("odds")
+        eligible = row.get("sport", "football") == "football" and (side.startswith(("主", "客")) or side in ("1", "2"))
+        requests.append(dict(close=close if eligible else None, line=parse_kaiyun_line(row.get("line")),
+                             odds=row.get("odds"), home=side.startswith("主") or side == "1"))
+    if not requests:
+        return []
+    # 复用周报的收盘分布，避免两个语言版本分别定义移盘收益。
+    script = os.path.join(os.path.dirname(__file__), "weekly_audit.cjs")
+    values = json.loads(subprocess.check_output(["node", script, "--closing-values"],
+                                                input=json.dumps(requests, allow_nan=False).encode(), timeout=90))
+    for row, closing_clv in zip(ledger_rows, values, strict=True):
         mid = str(row.get("mid") or "")
         c_rec = closing_ok.get(mid)
         c_odds = (c_rec or {}).get("odds") or {}
-        closing_clv = None
         line_moved_against = False
 
         exec_odds = row.get("odds")
@@ -271,18 +283,8 @@ def attribute_decisions(ledger_rows, state_obj):
         if c_odds.get("ah") and exec_odds and float(exec_odds) > 1.0:
             c_ah = c_odds["ah"]
             c_line = parse_kaiyun_line(c_ah.get("line"))
-            if exec_line is not None and c_line is not None and abs(exec_line - c_line) <= 1e-6:
-                fair = devig_power([float(c_ah["h"]), float(c_ah["a"])])
-                if fair:
-                    closing_clv = round(fair[0 if is_home else 1] * float(exec_odds) - 1.0, 6)
-            elif exec_line is not None and c_line is not None:
-                # 若买主队但收盘让球变浅（c_line > exec_line），说明市场资金流向客队（逆向移盘）
+            if exec_line is not None and c_line is not None and abs(exec_line - c_line) > 1e-6:
                 line_moved_against = (c_line > exec_line) if is_home else (c_line < exec_line)
-                if c_odds.get("h") and c_odds.get("d") and c_odds.get("a"):
-                    fair1 = devig_power([float(c_odds["h"]), float(c_odds["d"]), float(c_odds["a"])])
-                    if fair1:
-                        # 用方向位移近似标记逆向负 CLV 信号
-                        closing_clv = -0.04 if line_moved_against else 0.02
 
         bucket = classify_decision(row.get("pnl"), closing_clv, line_moved_against)
         attributed.append({
