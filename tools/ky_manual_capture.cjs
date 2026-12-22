@@ -54,7 +54,7 @@ const unwrap = (x) => {
   const origin = new URL(tpl.getMatchBaseInfoByOddsPB.url).origin;
   const url = `${origin}/yewu11/v2/m/getOriginalDataPB?t=${Date.now()}`;
   const raw = await new Promise((res, rej) => {
-    const req = https.get(url, { headers: h, rejectUnauthorized: false, timeout: 15000 }, (r) => {
+    const req = https.get(url, { headers: h, rejectUnauthorized: process.env.KY_ALLOW_INSECURE_TLS !== "1", timeout: 15000 }, (r) => {
       let d = ""; r.on("data", (x) => d += x); r.on("end", () => res(d));
     });
     req.on("timeout", () => req.destroy(new Error("GET timeout")));

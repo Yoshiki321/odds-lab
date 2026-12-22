@@ -118,9 +118,11 @@ const DEFAULT_SHARP_OPTS = {
   maxAbsLineFb: 2.0,          // 足球跨线深盘上限
 };
 
-function httpsGet(u, headers = {}) {
+const ALLOW_INSECURE_TLS = process.env.KY_ALLOW_INSECURE_TLS === "1";
+
+function httpsGet(u, headers = {}, { allowInsecure = ALLOW_INSECURE_TLS } = {}) {
   return new Promise((res, rej) => {
-    const r = https.get(u, { headers, rejectUnauthorized: false, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+    const r = https.get(u, { headers, rejectUnauthorized: !allowInsecure, timeout: HTTP_TIMEOUT_MS }, (rr) => {
       let d = "";
       rr.on("data", (x) => (d += x));
       rr.on("end", () => res({ status: rr.statusCode, headers: rr.headers || {}, body: d }));
@@ -130,14 +132,14 @@ function httpsGet(u, headers = {}) {
   });
 }
 
-function httpsPost(u, bodyObj, headers = {}) {
+function httpsPost(u, bodyObj, headers = {}, { allowInsecure = ALLOW_INSECURE_TLS } = {}) {
   return new Promise((res, rej) => {
     const d = JSON.stringify(bodyObj);
     const r = https.request(
       u,
       {
         method: "POST",
-        rejectUnauthorized: false,
+        rejectUnauthorized: !allowInsecure,
         timeout: HTTP_TIMEOUT_MS,
         headers: { ...headers, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
       },
@@ -638,8 +640,7 @@ async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, f
       return { source: "the-odds-api-v4(skipped-no-active-leagues)", events: [], creditsUsed: 0, creditsRemaining: null };
     }
 
-    // 省点核心：regions=eu（Pinnacle/Betfair 均在 eu，省 50%）+ 默认 markets=spreads（单玩法 1 点/联赛，省 67%）
-    const marketsParam = fullMarkets ? "h2h,spreads,totals" : "spreads";
+    // 足球非半球盘与跨线映射均依赖 h2h 拟合 Dixon-Coles 估算 pPush，默认足球拉取 h2h,spreads，NBA 仅拉 spreads 省配额
     const cache = loadSharpCache();
     let cacheDirty = false;
     const nowMs = Date.now();
@@ -649,6 +650,7 @@ async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, f
     let cacheHits = 0;
 
     for (const { key, sport: sp } of targets) {
+      const marketsParam = fullMarkets ? "h2h,spreads,totals" : (sp === "football" ? "h2h,spreads" : "spreads");
       const cacheKey = `${key}:${marketsParam}`;
       const cached = cache[cacheKey];
       if (cached && nowMs - Number(cached.fetchedAtMs || 0) <= cacheTtlSec * 1000 && Array.isArray(cached.events)) {
@@ -659,11 +661,11 @@ async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, f
 
       const url = `https://api.the-odds-api.com/v4/sports/${key}/odds/?apiKey=${encodeURIComponent(apiKey)}&regions=eu&markets=${marketsParam}&oddsFormat=decimal&bookmakers=pinnacle,betfair_ex_eu,matchbook,bet365`;
       try {
-        const resp = await httpsGet(url);
+        const resp = await httpsGet(url, {}, { allowInsecure: false });
         const lastCost = Number(resp.headers["x-requests-last"]);
         const rem = Number(resp.headers["x-requests-remaining"]);
         if (Number.isFinite(lastCost)) creditsUsed += lastCost;
-        else if (resp.status === 200) creditsUsed += fullMarkets ? 3 : 1;
+        else if (resp.status === 200) creditsUsed += fullMarkets ? 3 : (sp === "football" ? 2 : 1);
         if (Number.isFinite(rem)) creditsRemaining = rem;
 
         if (resp.status === 200) {

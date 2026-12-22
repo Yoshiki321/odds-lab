@@ -20,18 +20,58 @@ function readBook(file = LEDGER) {
   return { rows, save: () => atomicWrite(file, JSON.stringify(raw, null, 2)) };
 }
 
+const LOCK_STALE_MS = 60_000;
+const LOCK_RETRY_MAX = 20;
+const LOCK_RETRY_MS = 50;
+
+function isPidAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e && e.code === "EPERM";
+  }
+}
+
+function acquireBookLock(lock) {
+  for (let attempt = 0; attempt < LOCK_RETRY_MAX; attempt++) {
+    try {
+      const fd = fs.openSync(lock, "wx");
+      try { fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); } catch {}
+      return fd;
+    } catch (e) {
+      if (!e || e.code !== "EEXIST") throw e;
+      try {
+        const st = fs.statSync(lock);
+        if (Date.now() - st.mtimeMs > LOCK_STALE_MS) {
+          let ownerPid = null;
+          try { ownerPid = JSON.parse(fs.readFileSync(lock, "utf8")).pid; } catch {}
+          if (!isPidAlive(ownerPid)) {
+            try { fs.unlinkSync(lock); } catch {}
+            continue;
+          }
+        }
+      } catch {}
+      const until = Date.now() + LOCK_RETRY_MS;
+      while (Date.now() < until) { /* 短退避等待并发写锁释放 */ }
+    }
+  }
+  throw new Error("账本写锁被占用，请稍后重试或检查残留锁文件");
+}
+
 // 只在同步读改写期间加锁。请求发出前先持久化占额，进程退出也不释放未知结果。
 function updateBook(change, file = LEDGER) {
   const lock = file + ".lock";
-  const fd = fs.openSync(lock, "wx");
+  const fd = acquireBookLock(lock);
   try {
     const book = readBook(file);
     const result = change(book.rows);
     book.save();
     return result;
   } finally {
-    fs.closeSync(fd);
-    fs.unlinkSync(lock);
+    try { fs.closeSync(fd); } catch {}
+    try { fs.unlinkSync(lock); } catch {}
   }
 }
 

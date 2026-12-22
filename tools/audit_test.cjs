@@ -96,3 +96,21 @@ test("推断绑定目标与输入版本，权重、温度及方向确实改变�
     assert.equal(residualQuote(model,offer,{...f,...change},now),null);
   }
 });
+
+test("过期且无存活进程的残留账本锁自动回收，执行器支持透传 full-markets 与 paper-bankroll", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "odds-lock-"));
+  const file = path.join(dir, "orders.json");
+  const lock = file + ".lock";
+  fs.writeFileSync(file, JSON.stringify([{ status: "open", amount: 20, at: new Date().toISOString(), betNo: "k1" }]));
+  fs.writeFileSync(lock, JSON.stringify({ pid: 999999, at: Date.now() - 120_000 }));
+  const past = new Date(Date.now() - 120_000);
+  fs.utimesSync(lock, past, past);
+  const len = updateBook(rows => rows.length, file);
+  assert.equal(len, 1);
+  assert.equal(fs.existsSync(lock), false);
+
+  const { parseCliArgs } = require("./ky_auto_executor.cjs");
+  const parsed = parseCliArgs(["--mode", "paper", "--strategy", "sharp", "--full-markets", "--paper-bankroll", "500"]);
+  assert.equal(parsed.fullMarkets, true);
+  assert.equal(parsed.paperBankroll, 500);
+});

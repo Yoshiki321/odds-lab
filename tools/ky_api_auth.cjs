@@ -107,12 +107,19 @@ async function captureFromPage() {
     await page.waitForTimeout(1000);
     if (!tpl.getMatchBaseInfoByOddsPB) {
       await page.evaluate(() => {
-        const bad = /投注|下注|确认|提交|充值|提现|存款|取款|转账/;
-        const el = [...document.querySelectorAll("*")].find((e) => {
-          const t = (e.textContent || "").trim();
-          return e.children.length === 0 && t.length > 1 && !bad.test(t) && /^[\u4e00-\u9fa5A-Za-z0-9]{2,12}$/.test(t);
-        });
-        if (el) el.click();
+        const bad = /投注|下注|确认|提交|充值|提现|存款|取款|转账|退出|登出|注销|取消|删除|清空|全部|客服|登录|注册|logout|signout|login|bet|deposit|withdraw|submit|confirm|cancel|delete/i;
+        const containers = [...document.querySelectorAll("[class*='match'], [class*='event'], [class*='list'], [class*='game'], main, section")];
+        const roots = containers.length ? containers : [document.body];
+        let target = null;
+        for (const root of roots) {
+          target = [...root.querySelectorAll("span, div, p")].find((e) => {
+            if (e.children.length !== 0 || e.closest("button, a, nav, header, footer, input")) return false;
+            const t = (e.textContent || "").trim();
+            return t.length >= 2 && t.length <= 18 && !bad.test(t) && /^[\u4e00-\u9fa5A-Za-z0-9\s\-·]+$/.test(t);
+          });
+          if (target) break;
+        }
+        if (target) target.click();
       }).catch(() => {});
     }
   }
