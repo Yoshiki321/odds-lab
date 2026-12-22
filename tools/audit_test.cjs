@@ -125,6 +125,20 @@ test("过期且无存活进程的残留账本锁自动回收，执行器支持�
   const clean = sanitizeAuditError(leaked);
   assert.doesNotMatch(clean, /secret_jwt_123|dXNlcjpwYXNz|ck999|tk888|key777/);
   assert.match(clean, /\[REDACTED\]/);
+
+  // Digest 是多字段参数段，必须整段遮掉，不能只遮 scheme 后的第一个词
+  const digestLeak = 'Authorization: Digest username="Mufasa", realm="test", nonce="abc123", uri="/dir/index.html", response="deadbeef", cnonce="xyz", opaque="opq"';
+  const digestClean = sanitizeAuditError(digestLeak);
+  assert.equal(digestClean, "Authorization: Digest [REDACTED]");
+  assert.doesNotMatch(digestClean, /Mufasa|abc123|deadbeef|xyz|opq|username=|nonce=|response=|cnonce=|opaque=/);
+  assert.doesNotMatch(digestClean, /\]\]/);
+  const proxyDigest = sanitizeAuditError('proxy-authorization: digest username="u1", nonce="n1", response="r1"');
+  assert.doesNotMatch(proxyDigest, /u1|n1|r1|username=|nonce=|response=/);
+  assert.match(proxyDigest, /\[REDACTED\]/);
+  const mixed = sanitizeAuditError('Authorization: Bearer secret_jwt_123 Authorization: Digest username="Mufasa", nonce="abc123", response="deadbeef"');
+  assert.doesNotMatch(mixed, /secret_jwt_123|Mufasa|abc123|deadbeef/);
+  assert.doesNotMatch(sanitizeAuditError("digest: match summary"), /\[REDACTED\]/);
+
   assert.equal(computePaperBalance(200, { realizedPnl: 35.5, openRisk: 40 }), 195.5);
   assert.equal(computePaperBalance(200, { realizedPnl: -180, openRisk: 50 }), 0);
 });

@@ -63,9 +63,10 @@ function readJson(fp, fallback) {
 /** 审计错误脱敏：屏蔽 Bearer/Token/Cookie/API Key/认证头等敏感凭据，避免写入审计日志 */
 function sanitizeAuditError(raw, maxLen = 300) {
   return String(raw || "")
-    .replace(/\b(Bearer|Basic|Digest)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/\bDigest\s+(?:[a-z0-9_-]+\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^,\s]+)\s*,?\s*)+/gi, "Digest [REDACTED]")
     .replace(/([?&](?:api[_-]?key|token|checkid|request[-_]?code|requestid|secret|password|cookie)=)[^&\s"'\])}]+/gi, "$1[REDACTED]")
-    .replace(/("?(?:authorization|cookie|checkid|request[-_]?code|requestid|token|api[_-]?key|password|secret|x-api-[a-z0-9-]+)"?\s*[:=]\s*"?)(?:(?:Bearer|Basic|Digest)\s+)?[^"\s,;}\]]+/gi, "$1[REDACTED]")
+    .replace(/("?(?:authorization|cookie|checkid|request[-_]?code|requestid|token|api[_-]?key|password|secret|x-api-[a-z0-9-]+)"?\s*[:=]\s*"?)(?:(?:Bearer|Basic|Digest)\s+)?(?!\[REDACTED\])(?!(?:Bearer|Basic|Digest)\b)[^"\s,;}\][]+/gi, "$1[REDACTED]")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLen);
