@@ -1,37 +1,41 @@
 {
   "model": "football_residual_ah_v2",
   "target": "ah",
-  "generatedAt": 1797781056451,
-  "generatedAtIso": "2026-12-20T15:37:36.451417+00:00",
-  "nEval": 8849,
+  "featureVersion": "football-residual-v3",
+  "effectiveStake": 8174.0,
+  "invalidLines": 1,
+  "nEvalAlt": 8842,
+  "generatedAt": 1797910603380,
+  "generatedAtIso": "2026-12-22T03:36:43.380352+00:00",
+  "nEval": 8842,
   "minRequiredSamples": 300,
-  "modelBrier": 0.249264,
-  "baselineBrier": 0.249296,
-  "brierDiff": -3.2e-05,
+  "modelBrier": 0.24957,
+  "baselineBrier": 0.249552,
+  "brierDiff": 1.8e-05,
   "brierDiffCi95": [
-    -0.00027,
+    -0.000164,
     0.000224
   ],
-  "altBaselineBrier": 0.249282,
-  "altBrierDiff": -1.8e-05,
+  "altBaselineBrier": 0.249528,
+  "altBrierDiff": 4.2e-05,
   "altBrierDiffCi95": [
-    -0.000328,
-    0.00029
+    -0.000234,
+    0.000328
   ],
-  "modelLogLoss": 0.691827,
-  "baselineLogLoss": 0.691857,
-  "meanClv": -0.057466,
-  "temperature": 1.05,
+  "modelLogLoss": 0.692412,
+  "baselineLogLoss": 0.692381,
+  "meanClv": null,
+  "temperature": 1.15,
   "oosBeatsBaseline": false,
   "verified": false,
   "weights": {
-    "w_mkt": 0.9997,
-    "w_stat_diff": -0.0063,
-    "w_delta_logit": 0.2768,
-    "w_fatigue": -0.062,
-    "w_sot_diff": -0.0297,
-    "bias": -0.0362
+    "w_mkt": 0.991786228901,
+    "w_stat_diff": -0.009492688379,
+    "w_delta_logit": 0.287046977408,
+    "w_fatigue": -0.056736793964,
+    "w_sot_diff": -0.033984292114,
+    "bias": -0.02602992158
   },
-  "dataset": "data\\experiment_survival_100\\dataset\\training_wide.jsonl",
+  "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl",
   "totalLoaded": 9558
 }

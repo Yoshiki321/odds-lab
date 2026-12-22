@@ -236,7 +236,7 @@ def block_bootstrap_ci(records_by_date, n_boot: int = 1000, seed: int = 42):
     return (round(diffs[int(0.025 * len(diffs))], 6), round(diffs[int(0.975 * len(diffs))], 6))
 
 
-def evaluate_walk_forward(samples):
+def evaluate_walk_forward(samples: list[dict]) -> dict:
     ratings = TimeDecayedNbaRatings()
     X_hist, y_hist = [], []
     val_logits, val_y = [], []
@@ -252,7 +252,8 @@ def evaluate_walk_forward(samples):
 
     for day in sorted(grouped.keys()):
         day_items = grouped[day]
-        if len(X_hist) >= 60:
+        ready = len(X_hist) >= 60
+        if ready:
             latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=15.0)
             latest_temp = fit_temperature(val_logits, val_y)
 
@@ -276,7 +277,7 @@ def evaluate_walk_forward(samples):
             ]
             y = 1.0 if diff > 0 else 0.0
 
-            if len(X_hist) >= 60:
+            if ready:
                 raw_z = latest_params[-1] + sum(w * xi for w, xi in zip(latest_params[:-1], x))
                 p_mod = clip(sigmoid(raw_z / latest_temp))
                 m_brier += (p_mod - y) ** 2
@@ -294,6 +295,9 @@ def evaluate_walk_forward(samples):
         for s in day_items:
             ratings.add(s["day_num"], s["h_id"], s["a_id"], float(s["home_score"]) - float(s["away_score"]))
 
+    if len(X_hist) >= 60:
+        latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=15.0)
+        latest_temp = fit_temperature(val_logits, val_y)
     ci95 = block_bootstrap_ci(by_date) if n_eval > 0 else None
     mean_m_brier = round(m_brier / n_eval, 6) if n_eval else None
     mean_b_brier = round(b_brier / n_eval, 6) if n_eval else None
@@ -304,6 +308,8 @@ def evaluate_walk_forward(samples):
     return {
         "model": "nba_residual_spread_v1",
         "sport": "nba",
+        "target": "spread",
+        "featureVersion": "nba-residual-v1",
         "generatedAt": int(time.time() * 1000),
         "generatedAtIso": datetime.now(timezone.utc).isoformat(),
         "nEval": n_eval,
@@ -318,12 +324,12 @@ def evaluate_walk_forward(samples):
         "oosBeatsBaseline": beats,
         "verified": beats,  # Fail-Closed：仅 n>=300 且 95%CI 上界 < 0 才置 True
         "weights": {
-            "w_mkt": round(latest_params[0], 4),
-            "w_stat_diff": round(latest_params[1], 4),
-            "w_delta_line": round(latest_params[2], 4),
-            "w_b2b": round(latest_params[3], 4),
-            "w_injury": round(latest_params[4], 4),
-            "bias": round(latest_params[5], 4),
+            "w_mkt": round(latest_params[0], 12),
+            "w_stat_diff": round(latest_params[1], 12),
+            "w_delta_line": round(latest_params[2], 12),
+            "w_b2b": round(latest_params[3], 12),
+            "w_injury": round(latest_params[4], 12),
+            "bias": round(latest_params[5], 12),
         },
     }
 

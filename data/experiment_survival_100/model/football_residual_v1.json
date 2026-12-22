@@ -1,8 +1,12 @@
 {
   "model": "football_residual_v1",
   "target": "home",
-  "generatedAt": 1797780913656,
-  "generatedAtIso": "2026-12-20T15:35:13.656785+00:00",
+  "featureVersion": "football-residual-v3",
+  "effectiveStake": 9498.0,
+  "invalidLines": 0,
+  "nEvalAlt": 9498,
+  "generatedAt": 1797910607251,
+  "generatedAtIso": "2026-12-22T03:36:47.251169+00:00",
   "nEval": 9498,
   "minRequiredSamples": 300,
   "modelBrier": 0.213988,
@@ -25,13 +29,13 @@
   "oosBeatsBaseline": false,
   "verified": false,
   "weights": {
-    "w_mkt": 1.0217,
-    "w_stat_diff": -0.0251,
-    "w_delta_logit": 0.0052,
-    "w_fatigue": -0.0501,
-    "w_sot_diff": 0.0051,
-    "bias": -0.0244
+    "w_mkt": 1.021549518302,
+    "w_stat_diff": -0.025947264204,
+    "w_delta_logit": 0.011073518637,
+    "w_fatigue": -0.050542876361,
+    "w_sot_diff": 0.004943554931,
+    "bias": -0.024805079061
   },
-  "dataset": "data\\experiment_survival_100\\dataset\\training_wide.jsonl",
+  "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl",
   "totalLoaded": 9558
 }

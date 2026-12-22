@@ -296,7 +296,7 @@ def _solve_linear_system(A, b):
     return [M[i][n] for i in range(n)]
 
 
-def fit_l2_logistic(X, y, l2=None, lr: float = 0.05, steps: int = 25):
+def fit_l2_logistic(X: list, y: list, l2=None, lr: float = 0.05, steps: int = 25, weights: list[float] | None = None) -> list[float]:
     """
     带分层对角 L2 正则的残差逻辑回归（IRLS / 阻尼牛顿法，以第 0 维 logit(p_mkt) 锚定先验 w0=1.0）。
     惩罚项对 0.5 * sum_j l2_j * (theta_j - prior_j)^2 施加收缩：样本不足时自动退回市场概率。
@@ -320,12 +320,13 @@ def fit_l2_logistic(X, y, l2=None, lr: float = 0.05, steps: int = 25):
     for _ in range(steps):
         g = [l2_vec[j] * (theta[j] - prior[j]) for j in range(p_dim)]
         H = [[l2_vec[i] if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
-        for xi, yi in zip(X, y):
+        for row, (xi, yi) in enumerate(zip(X, y)):
+            weight = weights[row] if weights is not None else 1.0
             xv = list(xi) + [1.0]
             z = sum(theta[j] * xv[j] for j in range(p_dim))
             p = sigmoid(z)
-            err = p - yi
-            w_var = max(1e-6, p * (1.0 - p))
+            err = weight * (p - yi)
+            w_var = weight * max(1e-6, p * (1.0 - p))
             for i in range(p_dim):
                 g[i] += err * xv[i]
                 for j in range(i, p_dim):
@@ -357,7 +358,7 @@ def predict_residual(params, x, temperature: float = 1.0):
     return sigmoid(z / max(0.25, temperature))
 
 
-def fit_temperature(logits_list, y_list, prior_strength: float = 8.0):
+def fit_temperature(logits_list: list, y_list: list, prior_strength: float = 8.0, weights: list[float] | None = None) -> float:
     """在严格历史验证集上搜索带先验正则（锚向 T=1.0）的温度缩放 T in [0.70, 2.00]，防止小样本过拟合"""
     if len(logits_list) < 40:
         return 1.0
@@ -365,16 +366,17 @@ def fit_temperature(logits_list, y_list, prior_strength: float = 8.0):
     for k in range(70, 201, 5):
         t = k / 100.0
         ll = 0.0
-        for z, y in zip(logits_list, y_list):
+        for row, (z, y) in enumerate(zip(logits_list, y_list)):
+            weight = weights[row] if weights is not None else 1.0
             p = clip(sigmoid(z / t))
-            ll -= y * math.log(p) + (1.0 - y) * math.log(1.0 - p)
+            ll -= weight * (y * math.log(p) + (1.0 - y) * math.log(1.0 - p))
         obj = ll + prior_strength * ((t - 1.0) ** 2)
         if obj < best_obj:
             best_obj, best_t = obj, t
     return best_t
 
 
-def block_bootstrap_ci(records_by_date, n_boot: int = 1000, seed: int = 42):
+def block_bootstrap_ci(records_by_date: dict, n_boot: int = 1000, seed: int = 42) -> tuple[float, float] | None:
     """按比赛日聚类做 Block Bootstrap，返回模型 Brier - 基线 Brier 的 95% CI"""
     dates = sorted(records_by_date.keys())
     if len(dates) < 2:
@@ -385,17 +387,23 @@ def block_bootstrap_ci(records_by_date, n_boot: int = 1000, seed: int = 42):
         m_sum = b_sum = cnt = 0.0
         for _d in range(len(dates)):
             chosen = rng.choice(dates)
-            for pm, pb, y in records_by_date[chosen]:
-                m_sum += (pm - y) ** 2
-                b_sum += (pb - y) ** 2
-                cnt += 1.0
+            for pm, pb, y, weight in records_by_date[chosen]:
+                m_sum += weight * (pm - y) ** 2
+                b_sum += weight * (pb - y) ** 2
+                cnt += weight
         if cnt > 0:
             diffs.append((m_sum - b_sum) / cnt)
     diffs.sort()
     return (round(diffs[int(0.025 * len(diffs))], 6), round(diffs[int(0.975 * len(diffs))], 6))
 
 
-def evaluate_walk_forward(samples, target: str = "home"):
+def ah_exposure(margin: int, line: float) -> float:
+    """条件胜率只对未退回的本金计分，四分之一盘两腿各占一半。"""
+    diff = abs(margin + line)
+    return 0.0 if diff == 0 else 0.5 if diff == 0.25 else 1.0
+
+
+def evaluate_walk_forward(samples: list[dict], target: str = "home") -> dict:
     """
     samples: 按时间升序排列的列表，每项为：
       { date, day_num, h_id, a_id, hg, ag, odds_1x2: [oh,od,oa], ah_line?, odds_ah?: [oh,oa], delta_line, fatigue, clv }
@@ -404,6 +412,10 @@ def evaluate_walk_forward(samples, target: str = "home"):
       - "ah": 亚盘主队让球胜（自动跳过整盘走水场次）
     """
     ratings = TimeDecayedTeamRatings()
+    hist_weights: list[float] = []
+    val_weights: list[float] = []
+    invalid_lines = 0
+    alt_weight = alt_model_brier = 0.0
     X_hist, y_hist = [], []
     val_logits, val_y = [], []
     by_date = defaultdict(list)
@@ -423,19 +435,27 @@ def evaluate_walk_forward(samples, target: str = "home"):
     for day in sorted(grouped.keys()):
         day_items = grouped[day]
         # 仅在积累足够历史后拟合残差参数与温度缩放（严格使用历史验证集，零泄露）
-        if len(X_hist) >= 60:
-            latest_params = fit_l2_logistic(X_hist, y_hist, l2=DEFAULT_L2_VEC)
-            latest_temp = fit_temperature(val_logits, val_y)
+        ready = len(X_hist) >= 60
+        if ready:
+            latest_params = fit_l2_logistic(X_hist, y_hist, l2=DEFAULT_L2_VEC, weights=hist_weights)
+            latest_temp = fit_temperature(val_logits, val_y, weights=val_weights)
 
         for s in day_items:
+            weight = 1.0
             p_alt = None
             if target == "ah":
-                if s.get("ah_line") is None or not s.get("odds_ah"):
+                if s.get("ah_line") is None:
                     continue
-                ah_line = float(s["ah_line"])
-                diff = (s["hg"] - s["ag"]) + ah_line
-                if abs(diff) < 1e-9:
-                    continue  # 整盘走水不计入二分类胜负样本
+                ah_line = s["ah_line"]
+                if not isinstance(ah_line, (int, float)) or not math.isfinite(ah_line) or abs(ah_line) > 10 or ah_line * 4 % 1:
+                    invalid_lines += 1
+                    continue
+                if not s.get("odds_ah"):
+                    continue
+                diff = s["hg"] - s["ag"] + ah_line
+                weight = ah_exposure(s["hg"] - s["ag"], ah_line)
+                if not weight:
+                    continue
                 p_ah_vec = devig_power(s["odds_ah"])
                 if not p_ah_vec:
                     continue
@@ -469,24 +489,28 @@ def evaluate_walk_forward(samples, target: str = "home"):
                     d_logit = -4.0 * float(s.get("delta_line", 0.0))
             sot_diff = ratings.predict_sot_diff(s["day_num"], s["h_id"], s["a_id"])
             x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), d_logit, float(s.get("fatigue", 0.0)), sot_diff]
-            if len(X_hist) >= 60:
+            if ready:
                 raw_z = predict_residual_logit(latest_params, x)
                 p_mod = clip(sigmoid(raw_z / latest_temp))
-                m_brier += (p_mod - y) ** 2
-                b_brier += (p_mkt - y) ** 2
-                m_ll -= y * math.log(p_mod) + (1.0 - y) * math.log(1.0 - p_mod)
-                b_ll -= y * math.log(p_mkt) + (1.0 - y) * math.log(1.0 - p_mkt)
-                by_date[day].append((p_mod, p_mkt, y))
+                m_brier += weight * (p_mod - y) ** 2
+                b_brier += weight * (p_mkt - y) ** 2
+                m_ll -= weight * (y * math.log(p_mod) + (1.0 - y) * math.log(1.0 - p_mod))
+                b_ll -= weight * (y * math.log(p_mkt) + (1.0 - y) * math.log(1.0 - p_mkt))
+                by_date[day].append((p_mod, p_mkt, y, weight))
                 if p_alt is not None:
-                    alt_b_brier += (p_alt - y) ** 2
-                    by_date_alt[day].append((p_mod, p_alt, y))
+                    alt_b_brier += weight * (p_alt - y) ** 2
+                    by_date_alt[day].append((p_mod, p_alt, y, weight))
+                    alt_weight += weight
+                    alt_model_brier += weight * (p_mod - y) ** 2
                     n_eval_alt += 1
+                val_weights.append(weight)
                 val_logits.append(raw_z)
                 val_y.append(y)
-                if s.get("clv") is not None:
+                if target == "home" and s.get("clv") is not None:
                     clvs.append(float(s["clv"]))
                 n_eval += 1
 
+            hist_weights.append(weight)
             X_hist.append(x)
             y_hist.append(y)
 
@@ -494,21 +518,29 @@ def evaluate_walk_forward(samples, target: str = "home"):
         for s in day_items:
             ratings.add(s["day_num"], s["h_id"], s["a_id"], s["hg"], s["ag"], s.get("hst"), s.get("ast"))
 
+    if len(X_hist) >= 60:
+        latest_params = fit_l2_logistic(X_hist, y_hist, l2=DEFAULT_L2_VEC, weights=hist_weights)
+        latest_temp = fit_temperature(val_logits, val_y, weights=val_weights)
+    mass = sum(val_weights)
     ci95 = block_bootstrap_ci(by_date) if n_eval > 0 else None
     alt_ci95 = block_bootstrap_ci(by_date_alt) if n_eval_alt > 0 else None
-    mean_m_brier = round(m_brier / n_eval, 6) if n_eval else None
-    mean_b_brier = round(b_brier / n_eval, 6) if n_eval else None
-    mean_alt_brier = round(alt_b_brier / n_eval_alt, 6) if n_eval_alt else None
-    mean_m_ll = round(m_ll / n_eval, 6) if n_eval else None
-    mean_b_ll = round(b_ll / n_eval, 6) if n_eval else None
+    mean_m_brier = round(m_brier / mass, 6) if n_eval else None
+    mean_b_brier = round(b_brier / mass, 6) if n_eval else None
+    mean_alt_brier = round(alt_b_brier / alt_weight, 6) if n_eval_alt else None
+    mean_m_ll = round(m_ll / mass, 6) if n_eval else None
+    mean_b_ll = round(b_ll / mass, 6) if n_eval else None
     # 防“抄更准盘口伪通过”双基线门禁：必须同时显著跑赢主基线与全部输入盘口（如 B365）
     beats_primary = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
-    beats_alt = True if alt_ci95 is None else bool(alt_ci95[1] < 0.0)
+    beats_alt = bool(n_eval_alt >= MIN_VERIFY_SAMPLES and alt_ci95 is not None and alt_ci95[1] < 0.0)
     beats = bool(beats_primary and beats_alt)
 
     return {
         "model": f"football_residual_{target}_v2" if target != "home" else "football_residual_v1",
         "target": target,
+        "featureVersion": "football-residual-v3",
+        "effectiveStake": mass,
+        "invalidLines": invalid_lines,
+        "nEvalAlt": n_eval_alt,
         "generatedAt": int(time.time() * 1000),
         "generatedAtIso": datetime.now(timezone.utc).isoformat(),
         "nEval": n_eval,
@@ -518,7 +550,7 @@ def evaluate_walk_forward(samples, target: str = "home"):
         "brierDiff": round(mean_m_brier - mean_b_brier, 6) if n_eval else None,
         "brierDiffCi95": ci95,
         "altBaselineBrier": mean_alt_brier,
-        "altBrierDiff": round(mean_m_brier - mean_alt_brier, 6) if (n_eval and mean_alt_brier is not None) else None,
+        "altBrierDiff": round((alt_model_brier - alt_b_brier) / alt_weight, 6) if (n_eval and mean_alt_brier is not None) else None,
         "altBrierDiffCi95": alt_ci95,
         "modelLogLoss": mean_m_ll,
         "baselineLogLoss": mean_b_ll,
@@ -527,12 +559,12 @@ def evaluate_walk_forward(samples, target: str = "home"):
         "oosBeatsBaseline": beats,
         "verified": beats,  # Fail-Closed：仅 n>=300 且 95%CI 上界 < 0 才置 True
         "weights": {
-            "w_mkt": round(latest_params[0], 4),
-            "w_stat_diff": round(latest_params[1], 4),
-            "w_delta_logit": round(latest_params[2], 4),
-            "w_fatigue": round(latest_params[3], 4),
-            "w_sot_diff": round(latest_params[4], 4),
-            "bias": round(latest_params[5], 4),
+            "w_mkt": round(latest_params[0], 12),
+            "w_stat_diff": round(latest_params[1], 12),
+            "w_delta_logit": round(latest_params[2], 12),
+            "w_fatigue": round(latest_params[3], 12),
+            "w_sot_diff": round(latest_params[4], 12),
+            "bias": round(latest_params[5], 12),
         },
     }
 
@@ -608,8 +640,8 @@ def load_football_data_jsonl(path: str):
         delta_line = (p_sharp[0] - p_soft[0]) if (p_sharp and p_soft) else 0.0
         delta_logit = (logit(p_soft[0]) - logit(p_sharp[0])) if (p_sharp and p_soft) else 0.0
 
-        sharp_ah = r.get("sharpOpenAh") or r.get("ahOpen") or r.get("softOpenAh")
-        soft_ah = r.get("softOpenAh") or r.get("ahOpen")
+        sharp_ah = r.get("sharpOpenAh") or r.get("ahOpen")
+        soft_ah = r.get("softOpenAh")
         p_sharp_ah = devig_power(sharp_ah) if sharp_ah else None
         p_soft_ah = devig_power(soft_ah) if soft_ah else None
         ah_delta_logit = (logit(p_soft_ah[0]) - logit(p_sharp_ah[0])) if (p_sharp_ah and p_soft_ah) else 0.0
