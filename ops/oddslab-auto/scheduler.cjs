@@ -6,6 +6,7 @@ const c = require("./common.cjs");
 
 const TASK = "scheduler";
 const WINDOW_MS = 30 * 60e3;
+const TICK_MS = 15 * 60e3;
 const STAGES = [
   ["T-24h", 24 * 3600e3],
   ["T-6h", 6 * 3600e3],
@@ -15,14 +16,22 @@ const STAGES = [
   ["T-10m", 10 * 60e3],
 ];
 
-function dueStages(events, done, now, windowMs = WINDOW_MS) {
+function dueStages(events, done, now, windowMs = WINDOW_MS, tickMs = TICK_MS) {
   const out = [];
   for (const e of events) {
+    if (!(now < e.kickoffMs)) continue; // 只采赛前，不采赛中/赛后
     for (const [stage, off] of STAGES) {
       const key = `${e.key}|${stage}`;
       if (done[key]) continue;
       const dueAt = e.kickoffMs - off;
-      if (now >= dueAt && now < dueAt + windowMs) out.push({ key, stage, dueAt, event: e });
+      const inWindow = now >= dueAt && now < dueAt + windowMs;
+      // 调度器每 15 分钟一跳，而 T-10m 距开赛仅 10 分钟：若下一跳已到/过开赛，
+      // 本跳就是开赛前最后一跳，必须补采 T-10m（否则整点/刻钟开赛的场次永远漏采）。
+      const lastBeforeKickoff = stage === "T-10m" &&
+        now + tickMs >= e.kickoffMs && now >= dueAt - (windowMs - tickMs);
+      if (inWindow || lastBeforeKickoff) {
+        out.push({ key, stage, dueAt, event: e, fallback: lastBeforeKickoff && !inWindow });
+      }
     }
   }
   return out;
@@ -108,13 +117,30 @@ function main() {
 
     // 4) 跨庄影子（付费额度，受配额管理；12 小时内有赛事且距上次尝试 3 小时）
     const sport12 = pickSport(events.filter((e) => e.kickoffMs < now + 12 * 3600e3));
+    let sharpRan = false;
     if (sport12 && now - Number(st.lastSharpAttempt || 0) > 3 * 3600e3) {
       if (dryRun) actions.push({ action: "shadow_sharp", sport: sport12, dryRun: true });
       else {
         const r = c.run(process.execPath, [path.join(c.AUTO, "shadow-record.cjs"), "--sharp", "--sport", sport12], { timeout: 600000 });
         st.lastSharpAttempt = now;
+        sharpRan = true;
         const j = parseChildJson(r.stdout);
         actions.push({ action: "shadow_sharp", sport: sport12, ok: r.ok, signals: j?.signals ?? null, skipped: j?.skipped ?? null, quota: j?.quota ?? null, ms: r.durationMs });
+      }
+    }
+
+    // 5) 残差赛前特征（免费，只读本地扫描结果）：足球付费扫描后立即尝试生成；
+    //    仅接受同轮同线、开赛前 8 小时内、新鲜且能从宽表唯一映射的报价，无合规事件自动 no-op。
+    if (!dryRun && sport12 === "football" && sharpRan) {
+      const rf = c.run(process.execPath, [path.join(c.AUTO, "residual-features.cjs")], { timeout: 180000 });
+      const rj = parseChildJson(rf.stdout);
+      st.lastResidualFeatures = now;
+      if (rf.ok && Number(rj?.freshCount) > 0) {
+        actions.push({ action: "residual_features", ok: true, fresh: rj.freshCount, total: rj.finalFeatureCount, ms: rf.durationMs });
+      } else if (!rf.ok) {
+        const err = c.tail(rf.stderr || rf.stdout || rf.error || "");
+        actions.push({ action: "residual_features", ok: false, err });
+        c.log(TASK, "warn", `残差特征生成失败：${err}`);
       }
     }
 
@@ -139,4 +165,4 @@ function main() {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { dueStages, pruneDone, pickSport, isNbaEvent, STAGES, WINDOW_MS };
+module.exports = { dueStages, pruneDone, pickSport, isNbaEvent, STAGES, WINDOW_MS, TICK_MS };

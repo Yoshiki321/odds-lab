@@ -116,10 +116,10 @@ function main() {
     lines.push(`- 原始篮球历史文件：${rep.nba.historyDays} 天（data/history/basketball）`);
     lines.push(`- 是否达到训练要求（n≥300）：${rep.nba.ready ? "是" : "否"}`);
     lines.push("", "## 结论", "");
-    const w = rep.wideRepo;
+    const w = [rep.wideFresh, rep.wideRepo].filter((x) => x.exists && x.maxDate).sort((a, b) => String(b.maxDate).localeCompare(String(a.maxDate)))[0] || rep.wideRepo;
     if (w.exists && w.maxDate) {
       const lag = Math.floor((Date.parse(c.bjDate()) - Date.parse(w.maxDate)) / 86400e3);
-      lines.push(`- 宽表最新日期 ${w.maxDate}，距今天 ${lag} 天${lag > 14 ? "（数据滞后，需检查采集）" : ""}。`);
+      lines.push(`- 宽表最新日期 ${w.maxDate}（${w.file}），距今天 ${lag} 天${lag > 14 ? "（数据滞后，需检查采集）" : ""}。`);
     }
     lines.push("- 分联赛/盘口分组指标：当前模型文件未提供，无法从现有产物计算（缺失）。");
     lines.push("- 模型衰减：无历史模型序列，无法量化；保留每次候选模型即可逐步建立序列。");
