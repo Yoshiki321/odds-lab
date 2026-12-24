@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 const c = require("./common.cjs");
-const { dueStages, pruneDone, pickSport } = require("./scheduler.cjs");
+const { dueStages, pruneDone, pickSport, isNbaEvent } = require("./scheduler.cjs");
 const { parseSignals } = require("./shadow-record.cjs");
 const { parseJsonLine } = require("./admission-check.cjs");
 const { dirtyOutsideAllowed } = require("./daily-update.cjs");
@@ -40,7 +40,13 @@ test("阶段记录 72 小时后清理", () => {
 });
 test("影子项目选择", () => {
   assert.strictEqual(pickSport([]), null);
-  assert.strictEqual(pickSport([{ sport: "football" }, { sport: "nba" }, { sport: "nba" }]), "nba");
+  assert.strictEqual(pickSport([{ sport: "football", league: "英超" }, { sport: "nba", league: "美职篮" }, { sport: "nba", league: "美职篮" }]), "nba");
+  assert.strictEqual(pickSport([{ sport: "nba" }]), null);
+  const cba = { sport: "nba", league: "澳篮联" };
+  assert.strictEqual(isNbaEvent(cba), false);
+  assert.strictEqual(pickSport([cba]), null);
+  assert.strictEqual(pickSport([cba, { sport: "football", league: "英超" }]), "football");
+  assert.strictEqual(isNbaEvent({ sport: "nba", league: "美职篮" }), true);
 });
 test("额度预算：62 点、单次 0.7 点允许 2 次/天", () => {
   const p = c.quotaPlan(62, 1, 0.7);

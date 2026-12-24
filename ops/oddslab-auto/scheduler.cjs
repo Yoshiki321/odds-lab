@@ -31,8 +31,11 @@ function pruneDone(done, maxAgeMs = 72 * 3600e3, now = Date.now()) {
   for (const [k, v] of Object.entries(done || {})) if (now - Number(v || 0) > maxAgeMs) delete done[k];
   return done;
 }
+function isNbaEvent(e) {
+  return e.sport === "nba" && /美职篮|NBA/i.test(String(e.league || ""));
+}
 function pickSport(events) {
-  const nba = events.filter((e) => e.sport === "nba").length;
+  const nba = events.filter(isNbaEvent).length;
   const fb = events.filter((e) => e.sport === "football").length;
   if (!nba && !fb) return null;
   return nba > fb ? "nba" : "football";
@@ -79,7 +82,7 @@ function main() {
     }
 
     // 2) NBA 伤停：12 小时内有 NBA 比赛时最多每小时一次
-    const nbaSoon = events.some((e) => e.sport === "nba" && e.kickoffMs < now + 12 * 3600e3);
+    const nbaSoon = events.some((e) => isNbaEvent(e) && e.kickoffMs < now + 12 * 3600e3);
     if (nbaSoon && now - Number(st.lastInjury || 0) > 60 * 60e3) {
       if (dryRun) actions.push({ action: "fetch_nba_injury", dryRun: true });
       else {
@@ -136,4 +139,4 @@ function main() {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { dueStages, pruneDone, pickSport, STAGES, WINDOW_MS };
+module.exports = { dueStages, pruneDone, pickSport, isNbaEvent, STAGES, WINDOW_MS };

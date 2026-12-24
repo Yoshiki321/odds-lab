@@ -12,6 +12,8 @@ const ALLOWED_DIRTY = [
   "data/experiment_survival_100/dataset/",
   "data/experiment_survival_100/model/",
   "data/experiment_survival_100/virtual/",
+  // 人工按授权调整的风控配置：保留本地修改并随快进保留；若上游也改同一文件，git 会拒绝覆盖并中止。
+  "data/experiment_survival_100/risk_config.json",
 ];
 const REQUIRED_TOOLS = [
   "scraper.js", "tools/fetch_football_data.py", "tools/fetch_espn_intel.py",
@@ -20,6 +22,9 @@ const REQUIRED_TOOLS = [
   "tools/build_training_dataset.py", "tools/train_residual_model.py", "tools/train_nba_model.py",
   "tools/weekly_audit.cjs", "tools/order_ledger.cjs", "tools/ky_auto_executor.cjs",
 ];
+const NPM_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+const NPM_CMD = fs.existsSync(NPM_CLI) ? process.execPath : "npm";
+const NPM_PREFIX = fs.existsSync(NPM_CLI) ? [NPM_CLI] : [];
 const TESTS = [
   { name: "pipeline_test", cmd: "node", args: ["tools/pipeline_test.cjs"], timeout: 300000 },
   { name: "sim_test", cmd: "node", args: ["tools/sim_test.cjs"], timeout: 300000 },
@@ -29,8 +34,8 @@ const TESTS = [
   { name: "test_algorithm_audit", cmd: "python", args: ["tools/test_algorithm_audit.py"], timeout: 300000 },
   { name: "train_residual_self_test", cmd: "python", args: ["tools/train_residual_model.py", "--self-test"], timeout: 300000 },
   { name: "train_nba_self_test", cmd: "python", args: ["tools/train_nba_model.py", "--self-test"], timeout: 300000 },
-  { name: "app_typecheck", cmd: "npm", args: ["run", "typecheck"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
-  { name: "app_unit_test", cmd: "npm", args: ["run", "test:unit"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
+  { name: "app_typecheck", cmd: NPM_CMD, args: [...NPM_PREFIX, "run", "typecheck"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
+  { name: "app_unit_test", cmd: NPM_CMD, args: [...NPM_PREFIX, "run", "test:unit"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
 ];
 
 function git(args, timeout = 120000) { return c.run("git", args, { cwd: c.REPO, timeout }); }
@@ -142,37 +147,34 @@ function main() {
       c.setHealth(TASK, "fail", summary.update.reason);
       return 1;
     }
+    if (dryRun) {
+      summary.update = { ok: true, changed: false, dryRun: true, reason: behind === 0 ? "已是最新 origin/main（演练未执行回归）" : `可快进 ${behind} 个提交（演练未执行）` };
+      c.writeJson(path.join(c.STATE, "daily_update_latest.json"), summary);
+      c.log(TASK, "info", summary.update.reason);
+      return 0;
+    }
     if (behind === 0) {
       summary.update = { ok: true, changed: false, reason: "已是最新 origin/main" };
       summary.after = summary.before;
-      summary.compat = compatCheck();
-      c.writeJson(path.join(c.STATE, "daily_update_latest.json"), summary);
-      c.setHealth(TASK, "ok", summary.update.reason, { head: summary.before, compatOk: summary.compat.ok });
-      c.log(TASK, "info", summary.update.reason);
-      return 0;
+      c.log(TASK, "info", summary.update.reason + "；继续执行离线回归检查");
+    } else {
+      const merge = git(["merge", "--ff-only", "origin/main"], 180000);
+      if (!merge.ok) {
+        summary.update = { ok: false, reason: "merge --ff-only 失败（可能有冲突）", stderr: c.tail(merge.stderr) };
+        c.writeJson(path.join(c.STATE, "daily_update_latest.json"), summary);
+        c.setHealth(TASK, "fail", summary.update.reason);
+        return 1;
+      }
+      summary.after = git(["rev-parse", "HEAD"]).stdout.trim();
+      summary.update = { ok: true, changed: summary.before !== summary.after, before: summary.before, after: summary.after };
+      c.log(TASK, "info", `已快进 ${summary.before.slice(0, 7)} -> ${summary.after.slice(0, 7)}`);
     }
-    if (dryRun) {
-      summary.update = { ok: true, changed: false, dryRun: true, reason: `可快进 ${behind} 个提交（演练未执行）` };
-      c.writeJson(path.join(c.STATE, "daily_update_latest.json"), summary);
-      c.log(TASK, "info", summary.update.reason);
-      return 0;
-    }
-    const merge = git(["merge", "--ff-only", "origin/main"], 180000);
-    if (!merge.ok) {
-      summary.update = { ok: false, reason: "merge --ff-only 失败（可能有冲突）", stderr: c.tail(merge.stderr) };
-      c.writeJson(path.join(c.STATE, "daily_update_latest.json"), summary);
-      c.setHealth(TASK, "fail", summary.update.reason);
-      return 1;
-    }
-    summary.after = git(["rev-parse", "HEAD"]).stdout.trim();
-    summary.update = { ok: true, changed: summary.before !== summary.after, before: summary.before, after: summary.after };
-    c.log(TASK, "info", `已快进 ${summary.before.slice(0, 7)} -> ${summary.after.slice(0, 7)}`);
 
     let failed = [];
     for (const t of TESTS) {
       const r = c.run(t.cmd, t.args, { cwd: t.cwd || c.REPO, timeout: t.timeout });
-      summary.tests.push({ name: t.name, ok: r.ok, ms: r.durationMs, tail: r.ok ? null : c.tail(r.stderr || r.stdout, 800) });
-      c.log(TASK, r.ok ? "info" : "error", `测试 ${t.name} ${r.ok ? "通过" : "失败"} ${r.durationMs}ms`);
+      summary.tests.push({ name: t.name, ok: r.ok, ms: r.durationMs, tail: r.ok ? null : c.tail(r.stderr || r.stdout || r.error || "", 800) });
+      c.log(TASK, r.ok ? "info" : "error", `测试 ${t.name} ${r.ok ? "通过" : "失败"} ${r.durationMs}ms${r.ok ? "" : "：" + c.tail(r.stderr || r.stdout || r.error || "", 300)}`);
       if (!r.ok) failed.push(t.name);
     }
     summary.compat = compatCheck();

@@ -75,11 +75,11 @@ function fetchResults() {
   return acts;
 }
 
-function recon() {
+function recon(force = false) {
   const stFile = path.join(c.STATE, "settlement_state.json");
   const st = c.readJson(stFile, {});
   const now = Date.now();
-  if (now - Number(st.lastReconAttempt || 0) < 60 * 60e3) return { skipped: "距上次对账不足 1 小时" };
+  if (!force && now - Number(st.lastReconAttempt || 0) < 60 * 60e3) return { skipped: "距上次对账不足 1 小时" };
   st.lastReconAttempt = now;
   c.writeJson(stFile, st);
   const r = c.run(process.execPath, ["tools/ky_recon.cjs", "--json"], { timeout: 300000 });
@@ -92,30 +92,54 @@ function recon() {
 }
 
 function main() {
+  const forceRecon = process.argv.includes("--force-recon");
   const lock = c.acquireLock("settlement-check", 25 * 60e3);
   if (!lock) { c.log(TASK, "warn", "上一轮仍在运行，跳过"); return 0; }
   try {
     const login = c.loginStatus();
     const out = { at: new Date().toISOString(), atBJ: c.bj(), login, local: null, results: [], recon: null, alert: null };
+    const prevAlert = c.readJson(path.join(c.STATE, "LEDGER_ALERT.json"), null);
+    const manual = c.readJson(path.join(c.STATE, "MANUAL_ACTIVITY.json"), null);
     out.local = localChecks();
     if (!login.ok) {
       out.alert = "登录状态未确认，跳过账户接口（本地账本检查已完成）";
+      if (out.local.problems.length) out.alert += "；" + out.local.problems.join("; ");
     } else {
       out.results = fetchResults();
-      out.recon = recon();
+      out.recon = recon(forceRecon);
       const snap = out.local.ledger?.lastBalanceSnapshot;
+      const mismatches = [];
       if (out.recon?.ok && Number.isFinite(Number(out.recon.balance)) && Number.isFinite(Number(snap)) && Math.abs(Number(out.recon.balance) - Number(snap)) > 0.01) {
-        out.alert = `余额 ${out.recon.balance} 与账本快照 ${snap} 不一致`;
-      } else if (out.recon?.ok && Number.isFinite(Number(out.recon.unsettledCount)) && Number.isFinite(Number(out.local.ledger?.open)) && Number(out.recon.unsettledCount) !== Number(out.local.ledger.open)) {
-        out.alert = `平台未结 ${out.recon.unsettledCount} 与账本在途 ${out.local.ledger.open} 不一致`;
-      } else if (out.local.problems.length) {
-        out.alert = out.local.problems.join("; ");
+        mismatches.push(`余额 ${out.recon.balance} 与账本快照 ${snap} 不一致`);
       }
+      if (out.recon?.ok && Number.isFinite(Number(out.recon.unsettledCount)) && Number.isFinite(Number(out.local.ledger?.open)) && Number(out.recon.unsettledCount) !== Number(out.local.ledger.open)) {
+        mismatches.push(`平台未结 ${out.recon.unsettledCount} 与账本在途 ${out.local.ledger.open} 不一致`);
+      }
+      if (mismatches.length) {
+        out.reconMismatches = mismatches;
+        if (manual?.active === true) {
+          // 用户确认其本人人工订单不纳入自动账本、不视为自动化异常；仅记录差异供追溯，不触发告警。
+          out.manualOrdersIgnored = { reason: manual.reason || "用户人工订单", since: manual.since || null };
+        } else {
+          out.alert = mismatches.join("；");
+        }
+      }
+      if (out.local.problems.length) {
+        // 本地账本完整性问题不受人工订单豁免，始终告警。
+        out.alert = [out.alert, ...out.local.problems].filter(Boolean).join("；");
+      }
+    }
+    // 对账跳过、失败或登录未确认时不得清除上一次仍未解除的账本告警（Fail-Closed）。
+    if (prevAlert?.active && prevAlert?.message && !out.recon?.ok) {
+      if (!out.alert) out.alert = prevAlert.message;
+      else if (!out.alert.includes(prevAlert.message)) out.alert += "；" + prevAlert.message;
+      out.alertCarriedForward = true;
     }
     out.alertActive = !!out.alert;
     c.writeJson(path.join(c.STATE, "settlement_latest.json"), out);
-    c.writeJson(path.join(c.STATE, "LEDGER_ALERT.json"), { active: out.alertActive, at: out.at, message: out.alert, localProblems: out.local.problems });
+    c.writeJson(path.join(c.STATE, "LEDGER_ALERT.json"), { active: out.alertActive, at: out.at, message: out.alert, localProblems: out.local.problems, carriedForward: !!out.alertCarriedForward, manualOrdersIgnored: out.manualOrdersIgnored || null });
     if (out.alertActive) c.log(TASK, "error", "账本/结算告警：" + out.alert);
+    else if (out.manualOrdersIgnored) c.log(TASK, "info", `结算检查完成：人工订单差异 ${out.reconMismatches.length} 项已按确认记录，不计为自动化异常`);
     else c.log(TASK, "info", `结算检查完成：账本 ${out.local.ledger?.rows ?? "?"} 条，在途 ${out.local.ledger?.open ?? "?"}，模拟 ${out.local.paper?.rows ?? "?"} 条`);
     c.setHealth(TASK, out.alertActive ? "fail" : "ok", out.alert || "账本与结算检查正常", { alertActive: out.alertActive, recon: out.recon });
     return 0;

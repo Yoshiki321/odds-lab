@@ -47,9 +47,14 @@ function main() {
       const ageMin = +((now - Date.parse(h.at)) / 60000).toFixed(1);
       const stale = ageMin > maxGap * 2.5;
       const failing = Number(h.consecutiveFailures || 0) >= 2;
-      tasks.push({ task, state: stale ? "超时未运行" : failing ? "连续失败" : h.outcome, ageMin, lastOkAt: h.lastOkAt, message: h.message });
+      tasks.push({ task, state: stale ? "超时未运行" : failing ? "连续失败" : h.outcome, ageMin, lastOkAt: h.lastOkAt, message: task === TASK ? "本轮运行中" : h.message });
+      // 健康检查不能把自己的历史失败计入本轮问题，否则失败计数会自锁、永远无法恢复。
+      if (task === TASK) continue;
       if (stale) issues.push(`${task} 超过 ${Math.round(maxGap * 2.5)} 分钟未运行（上次 ${ageMin} 分钟前）`);
-      if (failing) issues.push(`${task} 连续失败 ${h.consecutiveFailures} 次：${h.message || ""}`);
+      if (failing) {
+        const detail = `：${String(h.message || "").replace(/\s+/g, " ").slice(0, 240)}`;
+        issues.push(`${task} 连续失败 ${h.consecutiveFailures} 次${detail}`);
+      }
     }
     for (const e of EXTERNALS) {
       let ageMin = null;
