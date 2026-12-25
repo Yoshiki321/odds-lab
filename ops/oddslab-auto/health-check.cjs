@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const c = require("./common.cjs");
+const { pickSport } = require("./scheduler.cjs");
 
 const TASK = "health-check";
 // 任务 -> 允许的最大间隔（分钟）
@@ -28,6 +29,10 @@ const EXTERNALS = [
   { task: "NBA 伤停 07:00", file: path.join(c.LOGS, "nba-injury.log"), maxGapMin: 26 * 60 },
 ];
 
+function shadowTargetExists(events, now) {
+  return Boolean(pickSport((events || []).filter((e) => e.kickoffMs > now && e.kickoffMs < now + 12 * 3600e3)));
+}
+
 function toast(title, msg) {
   try {
     if (c.exists(path.join(c.REPO, "tools", "ky_toast.cjs"))) c.run(process.execPath, ["tools/ky_toast.cjs", title, msg], { timeout: 30000 });
@@ -41,16 +46,23 @@ function main() {
     const now = Date.now();
     const issues = [];
     const tasks = [];
+    const shadowTarget = shadowTargetExists(c.loadEvents(), now);
     for (const [task, maxGap] of Object.entries(REGISTRY)) {
       const h = c.readJson(path.join(c.STATE, "health", task + ".json"), null);
       if (!h) { tasks.push({ task, state: "未运行", lastAt: null }); continue; }
       const ageMin = +((now - Date.parse(h.at)) / 60000).toFixed(1);
       const stale = ageMin > maxGap * 2.5;
       const failing = Number(h.consecutiveFailures || 0) >= 2;
-      tasks.push({ task, state: stale ? "超时未运行" : failing ? "连续失败" : h.outcome, ageMin, lastOkAt: h.lastOkAt, message: task === TASK ? "本轮运行中" : h.message });
+      const noShadowTarget = task === "shadow-record" && !shadowTarget;
+      tasks.push({
+        task,
+        state: stale ? (noShadowTarget ? "无需运行" : "超时未运行") : failing ? "连续失败" : h.outcome,
+        ageMin, lastOkAt: h.lastOkAt,
+        message: noShadowTarget && stale ? "未来 12 小时无可识别赛事，赛程驱动影子扫描不触发" : task === TASK ? "本轮运行中" : h.message,
+      });
       // 健康检查不能把自己的历史失败计入本轮问题，否则失败计数会自锁、永远无法恢复。
       if (task === TASK) continue;
-      if (stale) issues.push(`${task} 超过 ${Math.round(maxGap * 2.5)} 分钟未运行（上次 ${ageMin} 分钟前）`);
+      if (stale && !noShadowTarget) issues.push(`${task} 超过 ${Math.round(maxGap * 2.5)} 分钟未运行（上次 ${ageMin} 分钟前）`);
       if (failing) {
         const detail = `：${String(h.message || "").replace(/\s+/g, " ").slice(0, 240)}`;
         issues.push(`${task} 连续失败 ${h.consecutiveFailures} 次${detail}`);
@@ -96,4 +108,4 @@ function main() {
 }
 
 if (require.main === module) process.exitCode = main();
-module.exports = { REGISTRY, EXTERNALS, main };
+module.exports = { REGISTRY, EXTERNALS, shadowTargetExists, main };

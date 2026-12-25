@@ -10,6 +10,7 @@ const { parseJsonLine } = require("./admission-check.cjs");
 const { dirtyOutsideAllowed } = require("./daily-update.cjs");
 const { paperStats, slotOf, events24h } = require("./daily-report.cjs");
 const rf = require("./residual-features.cjs");
+const { shadowTargetExists } = require("./health-check.cjs");
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -25,6 +26,13 @@ test("赛程时间按北京时间解析", () => {
 test("球队名归一化", () => {
   assert.strictEqual(c.normTeam("LA Lakers"), c.normTeam("la-lakers"));
   assert.notStrictEqual(c.normTeam("LA Lakers"), c.normTeam("Boston Celtics"));
+});
+test("健康检查：无 12 小时内赛事时不误报影子任务超时", () => {
+  const now = 1_800_000_000_000;
+  assert.strictEqual(shadowTargetExists([{ sport: "nba", league: "美职篮", kickoffMs: now + 24 * 3600e3 }], now), false);
+  assert.strictEqual(shadowTargetExists([{ sport: "nba", league: "美职篮", kickoffMs: now + 6 * 3600e3 }], now), true);
+  assert.strictEqual(shadowTargetExists([{ sport: "nba", league: "澳篮联", kickoffMs: now + 6 * 3600e3 }], now), false);
+  assert.strictEqual(shadowTargetExists([{ sport: "football", league: "英超", kickoffMs: now + 6 * 3600e3 }], now), true);
 });
 test("阶段去重与时间窗", () => {
   const now = Date.now();
