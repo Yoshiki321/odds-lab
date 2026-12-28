@@ -605,6 +605,33 @@ function saveSharpCache(cache) {
   } catch {}
 }
 
+/** 零额外扣点归档：把同一 Odds API 响应里的全庄家公开报价整理为单行 JSONL（不含凭据/请求头） */
+function buildBestPriceArchiveLine(arr, nowMs, sport, sportKey, marketsParam) {
+  return JSON.stringify({
+    type: "best_prices",
+    atMs: nowMs,
+    at: new Date(nowMs).toISOString(),
+    sport,
+    sportKey,
+    markets: marketsParam,
+    events: (Array.isArray(arr) ? arr : []).map((ev) => ({
+      id: ev.id,
+      home: ev.home_team,
+      away: ev.away_team,
+      commence_time: ev.commence_time,
+      bookmakers: (ev.bookmakers || []).map((b) => ({
+        key: b.key,
+        last_update: b.last_update,
+        markets: (b.markets || []).map((m) => ({
+          key: m.key,
+          last_update: m.last_update,
+          outcomes: (m.outcomes || []).map((o) => ({ name: o.name, price: o.price, point: o.point })),
+        })),
+      })),
+    })),
+  });
+}
+
 async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, fullMarkets = false, cacheTtlSec = 300 } = {}) {
   if (sharpFile && fs.existsSync(sharpFile)) {
     const raw = fs.readFileSync(sharpFile, "utf8").trim();
@@ -668,6 +695,14 @@ async function fetchSharpEvents(sport, sharpFile = "", { activeTargets = null, f
 
         if (resp.status === 200) {
           const arr = JSON.parse(resp.body);
+          // 零额外扣点归档同一响应中的全庄家公开报价，供后续最优价(line shopping)样本外研究；
+          // 只写本地 eval_logs，不保存凭据/请求头，失败不影响主扫描流程。
+          try {
+            const day = new Date(nowMs + 8 * 3600e3).toISOString().slice(0, 10);
+            const archiveLine = buildBestPriceArchiveLine(arr, nowMs, sp, key, marketsParam);
+            fs.mkdirSync(EVAL_DIR, { recursive: true });
+            fs.appendFileSync(path.join(EVAL_DIR, `best_prices_${day}.jsonl`), archiveLine + "\n", "utf8");
+          } catch {}
           const parsedList = [];
           for (const ev of Array.isArray(arr) ? arr : []) {
             const parsed = extractSharpFromOddsApiEvent(ev, sp);
@@ -911,6 +946,7 @@ module.exports = {
   extractSharpFromFixtureRow,
   evaluateCrossBookEdge,
   detectActiveOddsApiSports,
+  buildBestPriceArchiveLine,
   DEFAULT_SHARP_OPTS,
 };
 

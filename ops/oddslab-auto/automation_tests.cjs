@@ -11,6 +11,7 @@ const { dirtyOutsideAllowed } = require("./daily-update.cjs");
 const { paperStats, slotOf, events24h } = require("./daily-report.cjs");
 const rf = require("./residual-features.cjs");
 const { shadowTargetExists } = require("./health-check.cjs");
+const { buildBestPriceArchiveLine } = require(path.join(c.REPO, "tools", "ky_sharp_scan.cjs"));
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -33,6 +34,16 @@ test("健康检查：无 12 小时内赛事时不误报影子任务超时", () =
   assert.strictEqual(shadowTargetExists([{ sport: "nba", league: "美职篮", kickoffMs: now + 6 * 3600e3 }], now), true);
   assert.strictEqual(shadowTargetExists([{ sport: "nba", league: "澳篮联", kickoffMs: now + 6 * 3600e3 }], now), false);
   assert.strictEqual(shadowTargetExists([{ sport: "football", league: "英超", kickoffMs: now + 6 * 3600e3 }], now), true);
+});
+test("全庄家报价归档只保留公开盘口且不含凭据", () => {
+  const payload = [{ id: "e1", home_team: "Liverpool", away_team: "Tottenham Hotspur", commence_time: "2026-12-26T15:00:00Z",
+    bookmakers: [{ key: "pinnacle", last_update: "2026-12-26T12:00:00Z", markets: [{ key: "spreads", outcomes: [{ name: "Liverpool", price: 1.93, point: -0.5 }] }] }] }];
+  const line = buildBestPriceArchiveLine(payload, 1_800_000_000_000, "football", "soccer_epl", "spreads");
+  const j = JSON.parse(line);
+  assert.strictEqual(j.type, "best_prices");
+  assert.strictEqual(j.events.length, 1);
+  assert.deepStrictEqual(j.events[0].bookmakers[0].markets[0].outcomes[0], { name: "Liverpool", price: 1.93, point: -0.5 });
+  assert.ok(!/apiKey|api_key|token|cookie|authorization/i.test(line));
 });
 test("阶段去重与时间窗", () => {
   const now = Date.now();

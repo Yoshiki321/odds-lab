@@ -14,6 +14,8 @@ const ALLOWED_DIRTY = [
   "data/experiment_survival_100/virtual/",
   // 人工按授权调整的风控配置：保留本地修改并随快进保留；若上游也改同一文件，git 会拒绝覆盖并中止。
   "data/experiment_survival_100/risk_config.json",
+  // 用户授权的零额外扣点全庄家报价归档补丁：只追加 eval_logs/best_prices_*.jsonl，不改下单/额度逻辑。
+  "tools/ky_sharp_scan.cjs",
 ];
 const REQUIRED_TOOLS = [
   "scraper.js", "tools/fetch_football_data.py", "tools/fetch_espn_intel.py",
