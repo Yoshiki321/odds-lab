@@ -18,7 +18,7 @@ const EXP = path.join(ROOT, "data", "experiment_survival_100");
 const RT = path.join(EXP, "runtime");
 const SWEEP = path.join(EXP, "sweep");
 const CDP = "http://127.0.0.1:9333";
-const SPORT_ENTRY = "https://www.w7spda.vip:6501/game/sport/ob?enName=YBTY";
+const SPORT_ENTRY = process.env.KY_SPORT_ENTRY || "https://www.w7spda.vip:6501/game/sport/ob?enName=YBTY";
 const TZ = "Asia/Shanghai";
 
 const TIER1 = ["欧洲冠军联赛", "欧冠", "欧国联", "欧联杯", "英超", "西甲", "意甲", "德甲", "法甲"];

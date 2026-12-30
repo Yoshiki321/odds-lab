@@ -36,12 +36,14 @@ function tryRead(p: string): Buffer | null {
   try { return existsSync(p) ? readFileSync(p) : null; } catch { return null; }
 }
 
-/** 写/触发接口安全检查：拦截跨站 CSRF，并支持 JC_API_TOKEN Bearer 鉴权 */
-function authorizeWrite(req: IncomingMessage, res: ServerResponse): boolean {
+/** 写/触发接口安全检查：拦截跨站 CSRF（Origin/Referer），并支持 JC_API_TOKEN Bearer 鉴权 */
+function authorizeWrite(req: IncomingMessage, res: ServerResponse, requireTokenInProd = false): boolean {
   const origin = req.headers.origin;
-  if (origin) {
+  const referer = req.headers.referer;
+  const source = origin || referer;
+  if (source) {
     try {
-      const u = new URL(origin);
+      const u = new URL(source);
       if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') {
         json(res, 403, { error: 'forbidden origin' });
         return false;
@@ -50,6 +52,10 @@ function authorizeWrite(req: IncomingMessage, res: ServerResponse): boolean {
       json(res, 403, { error: 'invalid origin' });
       return false;
     }
+  }
+  if (requireTokenInProd && process.env.NODE_ENV === 'production' && !API_TOKEN) {
+    json(res, 503, { error: 'JC_API_TOKEN required in production' });
+    return false;
   }
   if (API_TOKEN) {
     const auth = String(req.headers.authorization || '');
@@ -115,6 +121,7 @@ export function createRouter(hub: Hub) {
     if (p.startsWith('/api/live/')) {
       const date = p.replace('/api/live/', '').split('?')[0];
       if (date === 'refresh') {
+        if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
         if (!authorizeWrite(req, res)) return;
         await markChange('live', bjToday());
         return json(res, 200, { ok: true, note: 'live refresh 由 scheduler 驱动' });
@@ -139,7 +146,7 @@ export function createRouter(hub: Hub) {
       return json(res, 200, await opDiary(await readJsonBody(req)));
     }
     if (p === '/api/bet' && req.method === 'POST') {
-      if (!authorizeWrite(req, res)) return;
+      if (!authorizeWrite(req, res, true)) return;
       const r: any = await opBet(await readJsonBody(req));
       return json(res, r.ok ? 200 : 409, r);
     }

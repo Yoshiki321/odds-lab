@@ -25,9 +25,11 @@ const NBA_LEAGUE = /NBA|美职篮|美国职业篮球/i;
 const HTTP_TIMEOUT_MS = 15000;
 const NBA_SIGMA = 12.5;
 
+const ALLOW_INSECURE_TLS = process.env.KY_ALLOW_INSECURE_TLS === "1";
+
 function get(u, h) {
   return new Promise((res, rej) => {
-    const r = https.get(u, { rejectUnauthorized: false, headers: h, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+    const r = https.get(u, { rejectUnauthorized: !ALLOW_INSECURE_TLS, headers: h, timeout: HTTP_TIMEOUT_MS }, (rr) => {
       let d = ""; rr.on("data", (x) => d += x); rr.on("end", () => res(d));
     });
     r.on("timeout", () => r.destroy(new Error("GET timeout")));
@@ -40,7 +42,7 @@ function post(u, b, h) {
     const d = JSON.stringify(b);
     const r = https.request(u, {
       method: "POST",
-      rejectUnauthorized: false,
+      rejectUnauthorized: !ALLOW_INSECURE_TLS,
       timeout: HTTP_TIMEOUT_MS,
       headers: { ...h, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
     }, (rr) => {

@@ -60,6 +60,26 @@ function readJson(fp, fallback) {
   try { return JSON.parse(fs.readFileSync(fp, "utf8")); } catch { return fallback; }
 }
 
+/** 审计错误脱敏：屏蔽 Bearer/Token/Cookie/API Key/认证头等敏感凭据，避免写入审计日志 */
+function sanitizeAuditError(raw, maxLen = 300) {
+  return String(raw || "")
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/\bDigest\s+(?:[a-z0-9_-]+\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^,\s]+)\s*,?\s*)+/gi, "Digest [REDACTED]")
+    .replace(/([?&](?:api[_-]?key|token|checkid|request[-_]?code|requestid|secret|password|cookie)=)[^&\s"'\])}]+/gi, "$1[REDACTED]")
+    .replace(/("?(?:authorization|cookie|checkid|request[-_]?code|requestid|token|api[_-]?key|password|secret|x-api-[a-z0-9-]+)"?\s*[:=]\s*"?)(?:(?:Bearer|Basic|Digest)\s+)?(?!\[REDACTED\])(?!(?:Bearer|Basic|Digest)\b)[^"\s,;}\][]+/gi, "$1[REDACTED]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+/** 模拟盘可用余额（跨运行累计：初始本金 + 历史已实现盈亏 - 当前在途敞口，与实盘可用余额口径一致） */
+function computePaperBalance(baseBankroll, metrics) {
+  const base = Number.isFinite(baseBankroll) && baseBankroll > 0 ? baseBankroll : 0;
+  const realized = Number.isFinite(metrics?.realizedPnl) ? metrics.realizedPnl : 0;
+  const openRisk = Number.isFinite(metrics?.openRisk) ? metrics.openRisk : 0;
+  return Math.max(0, +(base + realized - openRisk).toFixed(2));
+}
+
 function appendAudit(event, payload = {}) {
   fs.mkdirSync(RT, { recursive: true });
   const rec = { at: new Date().toISOString(), atBJ: bjStr(), event, ...payload };
@@ -262,9 +282,11 @@ function sizeCandidates(candidates, { bankroll, risk, metrics, maxWindowExposure
   return sized;
 }
 
+const ALLOW_INSECURE_TLS = process.env.KY_ALLOW_INSECURE_TLS === "1";
+
 function httpsGet(u, headers) {
   return new Promise((res, rej) => {
-    const r = https.get(u, { headers, rejectUnauthorized: false, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+    const r = https.get(u, { headers, rejectUnauthorized: !ALLOW_INSECURE_TLS, timeout: HTTP_TIMEOUT_MS }, (rr) => {
       let d = ""; rr.on("data", (x) => d += x); rr.on("end", () => res(d));
     });
     r.on("timeout", () => r.destroy(new Error("GET timeout")));
@@ -277,7 +299,7 @@ function httpsPost(u, headers, bodyObj) {
     const d = JSON.stringify(bodyObj);
     const r = https.request(u, {
       method: "POST",
-      rejectUnauthorized: false,
+      rejectUnauthorized: !ALLOW_INSECURE_TLS,
       timeout: HTTP_TIMEOUT_MS,
       headers: { ...headers, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
     }, (rr) => {
@@ -398,6 +420,8 @@ function parseCliArgs(argv) {
     maxFitErr: Number(getVal("--max-fit-err", String(DEFAULT_QUALITY_GATE.maxFitErr))),
     maxKyMargin: Number(getVal("--max-margin", String(DEFAULT_SHARP_OPTS.maxKyMargin))),
     maxWaterGap: getVal("--max-water-gap", "") ? Number(getVal("--max-water-gap", "")) : DEFAULT_SHARP_OPTS.maxWaterGap,
+    fullMarkets: argv.includes("--full-markets"),
+    paperBankroll: getVal("--paper-bankroll", "") ? Number(getVal("--paper-bankroll", "")) : null,
     tierOnly: argv.includes("--tier-only"),
     noWait: argv.includes("--no-wait"), legacy: argv.includes("--legacy-single"),
   };
@@ -434,13 +458,18 @@ async function main() {
     let ledger = opts.mode === "live" ? readBook().rows : readJson(ledgerPath, []);
     if (!Array.isArray(ledger)) throw new Error("账本格式异常");
 
+    const defaultPaperBankroll = Math.max(Number(risk?.initialCapital ?? 100), Number(risk?.singleMin ?? 20) * 10);
+    const basePaperBankroll = Number.isFinite(opts.paperBankroll) && opts.paperBankroll > 0 ? opts.paperBankroll : defaultPaperBankroll;
     let balance = Number(risk?.initialCapital ?? 100);
     if (opts.mode === "live") {
       ledger = await reconcileLiveLedger(cred, ledger);
       balance = await fetchLiveBalance(cred);
     }
 
-    const metrics = computeRiskMetrics(ledger);
+    let metrics = computeRiskMetrics(ledger);
+    if (opts.mode !== "live") {
+      balance = computePaperBalance(basePaperBankroll, metrics);
+    }
     const cb = checkCircuitBreakers({
       mode: opts.mode,
       killSwitchActive,
@@ -493,6 +522,7 @@ async function main() {
         if (Number.isFinite(opts.maxWaterGap) && opts.maxWaterGap > 0) {
           sharpArgs.push("--max-water-gap", String(opts.maxWaterGap));
         }
+        if (opts.fullMarkets) sharpArgs.push("--full-markets");
         if (opts.sharpFile) sharpArgs.push("--sharp-file", opts.sharpFile);
         const scanOut = cp.execFileSync(process.execPath, sharpArgs, { timeout: 280000, encoding: "utf8" });
         for (const line of scanOut.split(/\r?\n/)) {
@@ -643,6 +673,8 @@ async function main() {
         };
         ledger.push(entry);
         auth.atomicWrite(PAPER_LEDGER_FILE, JSON.stringify(ledger, null, 2));
+        metrics = computeRiskMetrics(ledger);
+        balance = computePaperBalance(basePaperBankroll, metrics);
         appendAudit("PAPER_BET", entry);
         executed.push(entry);
         continue;
@@ -662,9 +694,12 @@ async function main() {
           break;
         }
         executed.push(res.entry);
+        metrics = computeRiskMetrics(readBook().rows);
+        balance = Math.max(0, balance - pick.stake);
         appendAudit("LIVE_BET_OK", res.entry);
-      } catch {
-        appendAudit("LIVE_BET_CHECK_REQUIRED", { mid: pick.mid });
+      } catch (e) {
+        const detail = sanitizeAuditError(e?.stderr || e?.stdout || e?.message || "", 300);
+        appendAudit("LIVE_BET_CHECK_REQUIRED", { mid: pick.mid, status: e?.status ?? null, error: detail });
         break;
       }
     }
@@ -675,10 +710,10 @@ async function main() {
   }
 }
 
-module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs, buildDecisionExplain };
+module.exports = { computeRiskMetrics, checkCircuitBreakers, sizeCandidates, parseCliArgs, buildDecisionExplain, sanitizeAuditError, computePaperBalance };
 if (require.main === module) {
   main().catch((e) => {
-    appendAudit("FATAL", { error: String(e.message).slice(0, 200) });
+    appendAudit("FATAL", { error: sanitizeAuditError(e.message, 200) });
     console.error("ERR " + e.message);
     process.exit(1);
   });

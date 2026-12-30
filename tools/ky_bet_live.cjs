@@ -110,9 +110,20 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
       !Number.isFinite(minEv) || minEv < 0 || !(minRemainMin > 0) ||
       pick.kickoffMs !== Number(m.mgt)) deny("预测与成交标的不匹配");
   const filename = nba ? "basketball_verified.json" : home ? "football_residual_v1.json" : "football_residual_ah_v2.json";
-  const model = JSON.parse(fs.readFileSync(path.join(EXP, "model", filename), "utf8"));
+  let model;
+  try {
+    model = JSON.parse(fs.readFileSync(path.join(EXP, "model", filename), "utf8"));
+  } catch (e) {
+    deny("模型文件缺失或解析失败（Fail-Closed）", { file: filename, error: e.message });
+  }
   if (model.verified !== true || model.oosBeatsBaseline !== true) deny("模型未通过样本外验证");
-  const features = JSON.parse(fs.readFileSync(path.join(EXP, "runtime", "residual_features.json"), "utf8"))[mid];
+  let featuresMap;
+  try {
+    featuresMap = JSON.parse(fs.readFileSync(path.join(EXP, "runtime", "residual_features.json"), "utf8"));
+  } catch (e) {
+    deny("赛前残差特征文件缺失或解析失败（Fail-Closed）", { error: e.message });
+  }
+  const features = featuresMap && featuresMap[mid];
   const q = residualQuote(model, { ...pick, odds: curOdds }, features, now);
   if (!q || (auto && JSON.stringify(q.prediction) !== JSON.stringify(pick.prediction))) deny("预测版本或输入已变化");
   const final = evaluateSignalGate({ model, nowMs: now, minEv, minRemainMin,

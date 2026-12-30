@@ -37,12 +37,14 @@ function calcSettledPnl(amt, odds, betResult, backAmount) {
   return null;
 }
 
+const ALLOW_INSECURE_TLS = process.env.KY_ALLOW_INSECURE_TLS === "1";
+
 function post(u, headers, b) {
   return new Promise((res, rej) => {
     const d = JSON.stringify(b);
     const r = https.request(u, {
       method: "POST",
-      rejectUnauthorized: false,
+      rejectUnauthorized: !ALLOW_INSECURE_TLS,
       timeout: HTTP_TIMEOUT_MS,
       headers: { ...headers, "content-type": "application/json", "Content-Length": Buffer.byteLength(d) },
     }, (rr) => {
@@ -57,7 +59,7 @@ function post(u, headers, b) {
 
 function get(u, headers) {
   return new Promise((res, rej) => {
-    const r = https.get(u, { headers, rejectUnauthorized: false, timeout: HTTP_TIMEOUT_MS }, (rr) => {
+    const r = https.get(u, { headers, rejectUnauthorized: !ALLOW_INSECURE_TLS, timeout: HTTP_TIMEOUT_MS }, (rr) => {
       let d = ""; rr.on("data", (x) => d += x); rr.on("end", () => res(d));
     });
     r.on("timeout", () => r.destroy(new Error("GET timeout")));

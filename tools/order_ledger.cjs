@@ -20,18 +20,96 @@ function readBook(file = LEDGER) {
   return { rows, save: () => atomicWrite(file, JSON.stringify(raw, null, 2)) };
 }
 
+const LOCK_STALE_MS = 60_000;
+const LOCK_RETRY_MAX = 20;
+const LOCK_RETRY_MS = 50;
+
+function isPidAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e && e.code === "EPERM";
+  }
+}
+
+function readLockPid(lock) {
+  try {
+    return JSON.parse(fs.readFileSync(lock, "utf8")).pid;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 通过二级清理互斥锁(.reap)做二次确认后再删除僵尸锁，
+ * 避免两个进程同时判定过期时，后一步 unlink 误删对方刚建的新锁（TOCTOU）。
+ */
+function tryReapStaleLock(lock) {
+  let st;
+  try { st = fs.statSync(lock); } catch { return true; }
+  if (Date.now() - st.mtimeMs <= LOCK_STALE_MS) return false;
+  if (isPidAlive(readLockPid(lock))) return false;
+
+  const reapLock = lock + ".reap";
+  let reapFd;
+  try {
+    reapFd = fs.openSync(reapLock, "wx");
+    try { fs.writeSync(reapFd, JSON.stringify({ pid: process.pid, at: Date.now() })); } catch {}
+  } catch (e) {
+    if (e && e.code === "EEXIST") {
+      try {
+        const rst = fs.statSync(reapLock);
+        if (Date.now() - rst.mtimeMs > LOCK_STALE_MS && !isPidAlive(readLockPid(reapLock))) {
+          try { fs.unlinkSync(reapLock); } catch {}
+        }
+      } catch {}
+    }
+    return false;
+  }
+
+  try {
+    let st2;
+    try { st2 = fs.statSync(lock); } catch { return true; }
+    if (Date.now() - st2.mtimeMs <= LOCK_STALE_MS) return false;
+    if (isPidAlive(readLockPid(lock))) return false;
+    try { fs.unlinkSync(lock); } catch {}
+    return true;
+  } finally {
+    try { fs.closeSync(reapFd); } catch {}
+    try { fs.unlinkSync(reapLock); } catch {}
+  }
+}
+
+function acquireBookLock(lock) {
+  for (let attempt = 0; attempt < LOCK_RETRY_MAX; attempt++) {
+    try {
+      const fd = fs.openSync(lock, "wx");
+      try { fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); } catch {}
+      return fd;
+    } catch (e) {
+      if (!e || e.code !== "EEXIST") throw e;
+      if (tryReapStaleLock(lock)) continue;
+      const until = Date.now() + LOCK_RETRY_MS;
+      while (Date.now() < until) { /* 短退避等待并发写锁释放 */ }
+    }
+  }
+  throw new Error("账本写锁被占用，请稍后重试或检查残留锁文件");
+}
+
 // 只在同步读改写期间加锁。请求发出前先持久化占额，进程退出也不释放未知结果。
 function updateBook(change, file = LEDGER) {
   const lock = file + ".lock";
-  const fd = fs.openSync(lock, "wx");
+  const fd = acquireBookLock(lock);
   try {
     const book = readBook(file);
     const result = change(book.rows);
     book.save();
     return result;
   } finally {
-    fs.closeSync(fd);
-    fs.unlinkSync(lock);
+    try { fs.closeSync(fd); } catch {}
+    try { fs.unlinkSync(lock); } catch {}
   }
 }
 

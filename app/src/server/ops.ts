@@ -146,11 +146,13 @@ export async function opBet(b: any): Promise<unknown> {
     fails.push('EV门未过:' + (g.m04?.reason ?? '?'));
   }
 
-  // 校验客户端传入赔率与盘口基准赔率偏差，防止伪造赔率污染账本
+  // 校验客户端传入赔率与盘口基准赔率偏差（Fail-Closed：基准赔率缺失时拒绝）
   const refOdds = m04PositiveEv && !jcPositiveEv
     ? (g.score?.pred === 'H' ? g.asian?.home : g.asian?.away)
     : g.score?.odds;
-  if (refOdds != null && Number.isFinite(Number(refOdds)) && Math.abs(odds - Number(refOdds)) > 0.15) {
+  if (refOdds == null || !Number.isFinite(Number(refOdds)) || Number(refOdds) <= 1) {
+    fails.push('缺少有效基准赔率');
+  } else if (Math.abs(odds - Number(refOdds)) > 0.15) {
     fails.push(`赔率偏差超0.15(传入${odds} vs 库内${refOdds})`);
   }
 
@@ -186,6 +188,16 @@ export async function opBet(b: any): Promise<unknown> {
       `SELECT COALESCE(SUM(stake),0) s FROM bets
         WHERE status IN ('open','settled') AND (placed_at AT TIME ZONE 'Asia/Shanghai')::date = (now() AT TIME ZONE 'Asia/Shanghai')::date`);
     if (Number(spent.rows[0].s) + stake > 300) return { ok: false, rejected: ['单日累计>300'], gate: g };
+
+    // 日亏 150 停手红线（同一事务北京时间口径）
+    const dailyPnlRow = await c.query(
+      `SELECT COALESCE(SUM(profit),0) p FROM bets
+        WHERE status = 'settled' AND profit IS NOT NULL
+          AND (COALESCE(settled_at, placed_at) AT TIME ZONE 'Asia/Shanghai')::date = (now() AT TIME ZONE 'Asia/Shanghai')::date`);
+    const dailyNetPnl = Number(dailyPnlRow.rows[0].p);
+    if (Number.isFinite(dailyNetPnl) && dailyNetPnl <= -150) {
+      return { ok: false, rejected: [`触发日亏停手红线：今日已实现净亏 ${(-dailyNetPnl).toFixed(2)} 元（上限150）`], gate: g };
+    }
     if (stake > cash) return { ok: false, rejected: ['现金不足'], gate: g };
 
     const idr = await c.query(`SELECT nextval('bets_bet_id_seq') n`);
