@@ -1,0 +1,26 @@
+{
+  "eventId": "mid-5828813",
+  "dateAsiaShanghai": "2026-11-22",
+  "observedAt": "2026-11-22T19:00:04+08:00",
+  "planAt": "2026-11-22T19:00:00+08:00",
+  "planAtMs": 1795345200000,
+  "actualAtMs": 1795345204985,
+  "minutesToKickoff": 30,
+  "morning": {
+    "league": "意大利甲级联赛",
+    "tier": 1,
+    "kickoff": "2026-11-22T19:30:00+08:00"
+  },
+  "latestOdds": {
+    "markets": {
+      "had": null,
+      "hhad": null,
+      "ou": null
+    },
+    "source": "getMatchBaseInfoByOddsPB",
+    "observedAt": "2026-11-22T19:00:04+08:00"
+  },
+  "autoBet": false,
+  "decision": "待人工判断（自动流程不下单）",
+  "dataQuality": "接口赔率"
+}
