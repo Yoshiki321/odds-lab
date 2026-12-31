@@ -2,18 +2,18 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T20:24:05.862768+00:00",
+  "fetchedAtUtc": "2026-12-31T21:24:04.421601+00:00",
   "count": 9,
   "events": [
     {
       "eventId": "401910226",
       "name": "San Antonio Spurs at Charlotte Hornets",
       "kickoffUtc": "2026-12-31T18:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Charlotte Hornets",
       "away": "San Antonio Spurs",
-      "homeScore": "88",
-      "awayScore": "112",
+      "homeScore": "93",
+      "awayScore": "115",
       "injuries": [
         {
           "team": "Charlotte Hornets",
@@ -78,8 +78,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Atlanta Hawks",
       "away": "Milwaukee Bucks",
-      "homeScore": "14",
-      "awayScore": "15",
+      "homeScore": "62",
+      "awayScore": "48",
       "injuries": [
         {
           "team": "Atlanta Hawks",
@@ -156,8 +156,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Cleveland Cavaliers",
       "away": "LA Clippers",
-      "homeScore": "24",
-      "awayScore": "14",
+      "homeScore": "73",
+      "awayScore": "65",
       "injuries": [
         {
           "team": "Cleveland Cavaliers",
@@ -210,8 +210,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Indiana Pacers",
       "away": "Orlando Magic",
-      "homeScore": "12",
-      "awayScore": "14",
+      "homeScore": "49",
+      "awayScore": "64",
       "injuries": [
         {
           "team": "Indiana Pacers",
@@ -279,11 +279,11 @@
       "eventId": "401910230",
       "name": "Denver Nuggets at Minnesota Timberwolves",
       "kickoffUtc": "2026-12-31T21:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Minnesota Timberwolves",
       "away": "Denver Nuggets",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "20",
+      "awayScore": "17",
       "injuries": [
         {
           "team": "Minnesota Timberwolves",
