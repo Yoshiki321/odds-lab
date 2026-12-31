@@ -1,8 +1,11 @@
 {
   "active": false,
-  "at": "2026-12-31T18:10:01.493Z",
+  "at": "2026-12-31T18:40:01.567Z",
   "message": null,
   "localProblems": [],
   "carriedForward": false,
-  "manualOrdersIgnored": null
+  "manualOrdersIgnored": {
+    "reason": "用户确认平台账户里的人工订单均为其本人操作，不调查、不补写、不纳入自动化账本，也不视为自动化异常。",
+    "since": "2026-12-24T13:30:00+08:00"
+  }
 }

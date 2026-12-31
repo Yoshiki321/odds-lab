@@ -1,21 +1,16 @@
 {
-  "at": "2026-12-31T18:09:07.834Z",
-  "atBJ": "2027-01-01 02:09:07",
+  "at": "2026-12-31T18:39:10.949Z",
+  "atBJ": "2027-01-01 02:39:10",
   "events48h": 17,
-  "dueStages": 1,
+  "dueStages": 0,
   "actions": [
     {
-      "action": "scrape_odds",
+      "action": "shadow_model",
+      "sport": "nba",
       "ok": true,
-      "ms": 2961,
-      "stages": 1,
-      "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 3167,
-      "err": null
+      "signals": 10,
+      "skipped": null,
+      "ms": 9301
     }
   ],
   "nextEvent": {
