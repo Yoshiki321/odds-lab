@@ -180,9 +180,9 @@ node tools/ky_auto_executor.cjs --mode shadow [--sport all] [--strategy sharp|mo
 
 ---
 
-## 六、本机自动化（OpenCode 定时任务 + 包装脚本 `C:\zs\oddslab-auto\`）
+## 六、本机自动化（HR 服务器 Windows 任务计划 + 仓库内 `ops/oddslab-auto\`）
 
-> 定时任务管在 OpenCode automation 中（`tools.automation.list` 可查）；包装脚本在仓库外 `C:\zs\oddslab-auto\`，日志在 `logs\`。全部 `Asia/Shanghai`。
+> 定时任务已迁移到 HR 服务器 Windows 任务计划（`OddsLab-*`，`schtasks /query` 可查）；脚本与运行态统一在当前代码库 `C:\zs\odds-lab\ops\oddslab-auto\`，日志在 `logs\`。全部 `Asia/Shanghai`。
 
 | 任务 | 时间 | 命令/脚本 | 说明 |
 |---|---|---|---|

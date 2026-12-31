@@ -12,6 +12,7 @@ const { paperStats, slotOf, events24h } = require("./daily-report.cjs");
 const rf = require("./residual-features.cjs");
 const { shadowTargetExists } = require("./health-check.cjs");
 const { buildBestPriceArchiveLine } = require(path.join(c.REPO, "tools", "ky_sharp_scan.cjs"));
+const { selectProposals } = require("./trial-order.cjs");
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -44,6 +45,25 @@ test("全庄家报价归档只保留公开盘口且不含凭据", () => {
   assert.strictEqual(j.events.length, 1);
   assert.deepStrictEqual(j.events[0].bookmakers[0].markets[0].outcomes[0], { name: "Liverpool", price: 1.93, point: -0.5 });
   assert.ok(!/apiKey|api_key|token|cookie|authorization/i.test(line));
+});
+test("小额试水建议只读、按预算与单注上限截断", () => {
+  const cfg = { active: true, mode: "small_trial_manual_confirm", singleMin: 5, singleMax: 10, fixedStake: 5,
+    dailyMaxStake: 20, maxOpenTrialOrders: 1, autoSubmit: false, requireManualConfirm: true, warning: "风险提示" };
+  const now = Date.now();
+  const rows = [
+    { mid: "1", evPct: -4, odds: 2.0, line: -0.5, side: "主", kickoffMs: now + 3600e3 },
+    { mid: "2", evPct: -1.5, odds: 1.9, line: 0, side: "客", kickoffMs: now + 7200e3 },
+  ];
+  const res = selectProposals(rows, cfg, now, 0, 0);
+  assert.strictEqual(res.proposals.length, 1);
+  assert.strictEqual(res.proposals[0].mid, "2");
+  assert.strictEqual(res.proposals[0].stake, 5);
+  assert.strictEqual(res.proposals[0].autoSubmit, false);
+  assert.strictEqual(res.proposals[0].requiresManualConfirm, true);
+  assert.strictEqual(res.proposals[0].verifiedEdge, false);
+  assert.strictEqual(selectProposals(rows, cfg, now, 20, 0).proposals.length, 0);
+  assert.strictEqual(selectProposals(rows, cfg, now, 0, 1).proposals.length, 0);
+  assert.strictEqual(selectProposals(rows, { ...cfg, autoSubmit: true }, now, 0, 0).ok, false);
 });
 test("阶段去重与时间窗", () => {
   const now = Date.now();

@@ -70,3 +70,12 @@ data/free_sources/
 
 # ---- 共享遥测导出暂存（本地运行态） ----
 data/shared_telemetry/
+
+# ---- 自动化运维层运行态（不进仓库） ----
+ops/oddslab-auto/state/
+ops/oddslab-auto/logs/
+ops/oddslab-auto/reports/
+ops/oddslab-auto/models/
+ops/oddslab-auto/experiments/
+ops/oddslab-auto/data/
+ops/oddslab-auto/backup-*/

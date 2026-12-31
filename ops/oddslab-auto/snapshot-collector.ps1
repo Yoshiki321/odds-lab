@@ -3,7 +3,7 @@
 # Uses current runtime/api_credentials.json; auth expiry is handled by login-watch + collector reloading creds each minute.
 $ErrorActionPreference = 'Continue'
 $repo = 'C:\zs\odds-lab'
-$logDir = 'C:\zs\oddslab-auto\logs'
+$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 try {
   $existing = Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'ky_snapshot_collector' }

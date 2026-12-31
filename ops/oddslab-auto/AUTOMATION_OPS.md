@@ -1,6 +1,6 @@
 # OddsLab 自动化运维说明（oddslab-auto）
 
-本目录是 `C:\zs\odds-lab` 仓库之外的自动化包装层。它只读写运行状态、日志和报告，不覆盖生产账本、凭据、第三方配置（风控参数仅在用户明确授权后调整并写入 `history`）。
+本目录是当前代码库 `C:\zs\odds-lab` 内的自动化运维层（`ops/oddslab-auto`）。它只读写运行状态、日志和报告，不覆盖生产账本、凭据、第三方配置（风控参数仅在用户明确授权后调整并写入 `history`）。
 
 ## 1. 目录
 
@@ -67,13 +67,13 @@
 ## 7. 手动运行与核对
 
 ```powershell
-node C:\zs\oddslab-auto\automation_tests.cjs
-node C:\zs\oddslab-auto\scheduler.cjs --dry-run
-node C:\zs\oddslab-auto\residual-features.cjs --dry-run
-node C:\zs\oddslab-auto\daily-update.cjs --dry-run
-node C:\zs\oddslab-auto\daily-report.cjs
+node C:\zs\odds-lab\ops\oddslab-auto\automation_tests.cjs
+node C:\zs\odds-lab\ops\oddslab-auto\scheduler.cjs --dry-run
+node C:\zs\odds-lab\ops\oddslab-auto\residual-features.cjs --dry-run
+node C:\zs\odds-lab\ops\oddslab-auto\daily-update.cjs --dry-run
+node C:\zs\odds-lab\ops\oddslab-auto\daily-report.cjs
 ```
 
-- 任务列表与下次运行时间：OpenCode automation 列表（无更新接口，改时间需暂停旧任务并新建）。
+- 任务列表与下次运行时间：HR 服务器 Windows 任务计划 `OddsLab-*`（`schtasks /query /fo list /v`）。
 - 健康汇总：`state/HEALTH_LATEST.json`
 - 最新报告：`reports/latest.md`

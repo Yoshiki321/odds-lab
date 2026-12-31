@@ -2,7 +2,7 @@
 // 只读预检不加载账户凭据，也不调用交易入口。
 const fs = require("node:fs");
 const path = require("node:path");
-const repo = "C:/zs/odds-lab";
+const repo = path.resolve(__dirname, "..", "..");
 const root = path.join(repo, "data/experiment_survival_100");
 const read = file => JSON.parse(fs.readFileSync(path.join(root,file),"utf8").replace(/^\uFEFF/,""));
 const {readBook} = require(repo+"/tools/order_ledger.cjs");

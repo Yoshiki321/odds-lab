@@ -1,7 +1,7 @@
 # OddsLab NBA 伤停名单抓取 (每日 07:00 / 10:00, 赛前窗口)
 $ErrorActionPreference = 'Continue'
 $repo = 'C:\zs\odds-lab'
-$logDir = 'C:\zs\oddslab-auto\logs'
+$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'nba-injury.log') -Append | Out-Null
 try {

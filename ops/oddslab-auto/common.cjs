@@ -6,8 +6,8 @@ const path = require("node:path");
 const cp = require("node:child_process");
 const https = require("node:https");
 
-const REPO = "C:\\zs\\odds-lab";
-const AUTO = "C:\\zs\\oddslab-auto";
+const REPO = path.resolve(__dirname, "..", "..");
+const AUTO = __dirname;
 const EXP = path.join(REPO, "data", "experiment_survival_100");
 const STATE = path.join(AUTO, "state");
 const LOGS = path.join(AUTO, "logs");
