@@ -1,17 +1,17 @@
 {
-  "at": "2026-12-31T16:05:04.119Z",
-  "atBJ": "2027-01-01 00:05:04",
+  "at": "2026-12-31T22:05:06.187Z",
+  "atBJ": "2027-01-01 06:05:06",
   "actions": [
     {
       "step": "fetch_fixtures",
-      "ok": false,
-      "ms": 4,
-      "err": "spawnSync python ENOENT"
+      "ok": true,
+      "ms": 2221,
+      "err": null
     },
     {
       "step": "scrape_odds",
       "ok": true,
-      "ms": 2624,
+      "ms": 2539,
       "err": null
     },
     {
@@ -21,7 +21,7 @@
       "day": "2026-12-31"
     }
   ],
-  "fixturesOk": false,
+  "fixturesOk": true,
   "oddsOk": true,
   "todayMatches": 9
 }
