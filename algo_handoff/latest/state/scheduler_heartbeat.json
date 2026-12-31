@@ -1,33 +1,31 @@
 {
-  "at": "2026-12-31T17:39:08.166Z",
-  "atBJ": "2027-01-01 01:39:08",
-  "events48h": 18,
-  "dueStages": 2,
+  "at": "2026-12-31T18:09:07.834Z",
+  "atBJ": "2027-01-01 02:09:07",
+  "events48h": 17,
+  "dueStages": 1,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2900,
-      "stages": 2,
+      "ms": 2961,
+      "stages": 1,
       "err": null
     },
     {
-      "action": "shadow_model",
-      "sport": "nba",
+      "action": "fetch_nba_injury",
       "ok": true,
-      "signals": 8,
-      "skipped": null,
-      "ms": 3724
+      "ms": 3167,
+      "err": null
     }
   ],
   "nextEvent": {
     "sport": "nba",
     "source": "data/odds/_latest",
-    "mid": "2043817",
+    "mid": "2043818",
     "league": "美职篮",
-    "home": "黄蜂",
-    "away": "马刺",
-    "kickoffMs": 1798740000000,
-    "key": "nba|黄蜂|马刺|29979000"
+    "home": "骑士",
+    "away": "快船",
+    "kickoffMs": 1798747200000,
+    "key": "nba|骑士|快船|29979120"
   }
 }

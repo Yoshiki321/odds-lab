@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T17:09:08.405482+00:00",
+  "fetchedAtUtc": "2026-12-31T18:09:07.804143+00:00",
   "count": 9,
   "events": [
     {
@@ -461,8 +461,14 @@
         },
         {
           "team": "Los Angeles Lakers",
-          "count": 1,
+          "count": 2,
           "players": [
+            {
+              "name": "Chris Manon",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
             {
               "name": "Cameron Carr",
               "position": "G",
