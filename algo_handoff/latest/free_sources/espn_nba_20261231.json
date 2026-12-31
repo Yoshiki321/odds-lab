@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T23:00:04.349611+00:00",
+  "fetchedAtUtc": "2026-12-31T23:24:06.554620+00:00",
   "count": 9,
   "events": [
     {
@@ -282,8 +282,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Minnesota Timberwolves",
       "away": "Denver Nuggets",
-      "homeScore": "86",
-      "awayScore": "92",
+      "homeScore": "103",
+      "awayScore": "114",
       "injuries": [
         {
           "team": "Minnesota Timberwolves",
@@ -357,11 +357,11 @@
       "eventId": "401910231",
       "name": "Brooklyn Nets at Sacramento Kings",
       "kickoffUtc": "2026-12-31T23:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Sacramento Kings",
       "away": "Brooklyn Nets",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "15",
+      "awayScore": "16",
       "injuries": [
         {
           "team": "Sacramento Kings",
@@ -454,7 +454,7 @@
             {
               "name": "Walker Kessler",
               "position": "C",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
