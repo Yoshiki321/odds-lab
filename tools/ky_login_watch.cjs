@@ -22,6 +22,28 @@ const ROOT = path.resolve(__dirname, "..");
 const EXP = path.join(ROOT, "data", "experiment_survival_100");
 const RT = path.join(EXP, "runtime");
 const CDP = "http://127.0.0.1:9333";
+const BACKOFF_FILE = path.join(RT, "login_capture_backoff.json");
+const BACKOFF_MINUTES = [4, 8, 15, 30];
+
+function clearBackoff() {
+  try { fs.unlinkSync(BACKOFF_FILE); } catch {}
+}
+function readBackoff() {
+  try { return JSON.parse(fs.readFileSync(BACKOFF_FILE, "utf8")); } catch { return {}; }
+}
+function noteCaptureFailure() {
+  const prev = readBackoff();
+  const fails = Number(prev.failCount || 0) + 1;
+  const waitMin = BACKOFF_MINUTES[Math.min(fails - 1, BACKOFF_MINUTES.length - 1)];
+  try {
+    fs.writeFileSync(BACKOFF_FILE, JSON.stringify({
+      failCount: fails,
+      lastFailAt: new Date().toISOString(),
+      nextAttemptAt: Date.now() + waitMin * 60000,
+    }), "utf8");
+  } catch {}
+  return { fails, waitMin };
+}
 
 function log(msg) {
   fs.mkdirSync(RT, { recursive: true });
@@ -61,7 +83,15 @@ function daemonRunning() {
 (async () => {
   // 接口优先：凭据可用时什么都不做，绝不碰浏览器
   if (await apiOk()) {
+    clearBackoff();
     log("credentials_ok");
+    process.exit(0);
+  }
+
+  // 连续捕获失败后退避，避免每 2 分钟导航页面触发站点风控/日志膨胀
+  const bo = readBackoff();
+  if (Number(bo.nextAttemptAt || 0) > Date.now()) {
+    log("backoff_wait");
     process.exit(0);
   }
 
@@ -87,9 +117,17 @@ function daemonRunning() {
     } catch {
       cp.execFileSync(process.execPath, [path.join(__dirname, "ky_manual_capture.cjs")], { timeout: 120000 });
     }
-    log("capture_done ok=" + (await apiOk()));
+    const ok = await apiOk();
+    log("capture_done ok=" + ok);
+    if (ok) clearBackoff();
+    else {
+      const b = noteCaptureFailure();
+      log(`capture_failed backoff_min=${b.waitMin} fail_count=${b.fails}`);
+      process.exit(0);
+    }
   } catch (e) {
-    log("capture_failed " + String(e.message).slice(0, 120));
+    const b = noteCaptureFailure();
+    log(`capture_failed backoff_min=${b.waitMin} fail_count=${b.fails} ${String(e.message).slice(0, 120)}`);
     process.exit(0);
   }
   if (!daemonRunning()) {
