@@ -95,7 +95,7 @@ function main() {
     if (nbaSoon && now - Number(st.lastInjury || 0) > 60 * 60e3) {
       if (dryRun) actions.push({ action: "fetch_nba_injury", dryRun: true });
       else {
-        const r = c.run("python", ["tools/fetch_espn_intel.py", "--sport", "nba"], { timeout: 180000 });
+        const r = c.run(c.PYTHON, ["tools/fetch_espn_intel.py", "--sport", "nba"], { timeout: 180000 });
         st.lastInjury = now;
         actions.push({ action: "fetch_nba_injury", ok: r.ok, ms: r.durationMs, err: r.ok ? null : c.tail(r.stderr || r.error) });
         if (!r.ok) c.log(TASK, "warn", `NBA 伤停抓取失败：${c.tail(r.stderr || r.error)}`);

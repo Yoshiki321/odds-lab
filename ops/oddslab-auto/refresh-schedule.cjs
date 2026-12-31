@@ -51,7 +51,7 @@ function main() {
   if (!lock) { c.log(TASK, "warn", "上一轮仍在运行，跳过"); return 0; }
   try {
     const actions = [];
-    const fx = c.run("python", ["tools/fetch_football_data.py", "--fixtures"], { timeout: 120000 });
+    const fx = c.run(c.PYTHON, ["tools/fetch_football_data.py", "--fixtures"], { timeout: 120000 });
     actions.push({ step: "fetch_fixtures", ok: fx.ok, ms: fx.durationMs, err: fx.ok ? null : c.tail(fx.stderr || fx.error || fx.stdout) });
     c.log(TASK, fx.ok ? "info" : "warn", `fixtures ${fx.ok ? "ok" : "failed"} ${fx.durationMs}ms`);
 

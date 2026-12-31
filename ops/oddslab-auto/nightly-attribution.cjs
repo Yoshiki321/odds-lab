@@ -25,7 +25,7 @@ function main() {
     const day = c.bjDate();
     const wide = path.join(c.DATA, "training_wide.jsonl");
     const report = path.join(c.REPORTS, `attribution_report_${day}.md`);
-    const r = c.run("python", ["tools/build_training_dataset.py", "--football-data", src, "--out-dataset", wide, "--out-report", report], { timeout: 600000 });
+    const r = c.run(c.PYTHON, ["tools/build_training_dataset.py", "--football-data", src, "--out-dataset", wide, "--out-report", report], { timeout: 600000 });
     if (!r.ok) {
       c.log(TASK, "error", `宽表构建失败：${c.tail(r.stderr || r.stdout)}`);
       c.setHealth(TASK, "fail", "宽表构建失败", { err: c.tail(r.stderr || r.stdout) });

@@ -33,9 +33,9 @@ const TESTS = [
   { name: "sweep_test", cmd: "node", args: ["tools/sweep_test.cjs"], timeout: 300000 },
   { name: "ky_snapshot_test", cmd: "node", args: ["tools/ky_snapshot_test.cjs"], timeout: 300000 },
   { name: "audit_test", cmd: "node", args: ["tools/audit_test.cjs"], timeout: 300000 },
-  { name: "test_algorithm_audit", cmd: "python", args: ["tools/test_algorithm_audit.py"], timeout: 300000 },
-  { name: "train_residual_self_test", cmd: "python", args: ["tools/train_residual_model.py", "--self-test"], timeout: 300000 },
-  { name: "train_nba_self_test", cmd: "python", args: ["tools/train_nba_model.py", "--self-test"], timeout: 300000 },
+  { name: "test_algorithm_audit", cmd: c.PYTHON, args: ["tools/test_algorithm_audit.py"], timeout: 300000 },
+  { name: "train_residual_self_test", cmd: c.PYTHON, args: ["tools/train_residual_model.py", "--self-test"], timeout: 300000 },
+  { name: "train_nba_self_test", cmd: c.PYTHON, args: ["tools/train_nba_model.py", "--self-test"], timeout: 300000 },
   { name: "app_typecheck", cmd: NPM_CMD, args: [...NPM_PREFIX, "run", "typecheck"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
   { name: "app_unit_test", cmd: NPM_CMD, args: [...NPM_PREFIX, "run", "test:unit"], cwd: path.join(c.REPO, "app"), timeout: 600000 },
 ];

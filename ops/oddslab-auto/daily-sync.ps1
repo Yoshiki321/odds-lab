@@ -1,6 +1,8 @@
 # OddsLab 每日同步 + 全套回归 (自动化任务调用)
 $ErrorActionPreference = 'Continue'
 $repo = 'C:\zs\odds-lab'
+$py = 'C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe'
+if (-not (Test-Path $py)) { $py = 'python' }
 $logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'daily-sync.log') -Append | Out-Null
@@ -22,7 +24,7 @@ try {
   node tools/sim_test.cjs;                         if ($LASTEXITCODE -ne 0) { $failed += 'sim_test' }
   node tools/sweep_test.cjs;                       if ($LASTEXITCODE -ne 0) { $failed += 'sweep_test' }
   node tools/pipeline_test.cjs;                    if ($LASTEXITCODE -ne 0) { $failed += 'pipeline_test' }
-  python tools/train_residual_model.py --self-test; if ($LASTEXITCODE -ne 0) { $failed += 'train_self_test' }
+  & $py tools/train_residual_model.py --self-test; if ($LASTEXITCODE -ne 0) { $failed += 'train_self_test' }
   Set-Location (Join-Path $repo 'app')
   npm run typecheck;                               if ($LASTEXITCODE -ne 0) { $failed += 'typecheck' }
   npm run test:unit;                               if ($LASTEXITCODE -ne 0) { $failed += 'unit_test' }

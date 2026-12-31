@@ -15,6 +15,19 @@ const REPORTS = path.join(AUTO, "reports");
 const DATA = path.join(AUTO, "data");
 const MODELS = path.join(AUTO, "models");
 const BJ = 8 * 3600e3;
+// SYSTEM task PATH lacks the per-user Python install; resolve a usable interpreter explicitly.
+const PYTHON = (() => {
+  if (process.env.KY_PYTHON) return process.env.KY_PYTHON;
+  const candidates = [
+    "C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+    "C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "C:\\Python312\\python.exe",
+    "C:\\Python313\\python.exe",
+    "C:\\ProgramData\\anaconda3\\python.exe",
+  ];
+  const found = candidates.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+  return found || "python";
+})();
 
 for (const d of [STATE, LOGS, REPORTS, DATA, MODELS, path.join(STATE, "health"), path.join(STATE, "locks")]) {
   fs.mkdirSync(d, { recursive: true });
@@ -285,7 +298,7 @@ function tail(text, n = 400) {
 }
 
 module.exports = {
-  REPO, AUTO, EXP, STATE, LOGS, REPORTS, DATA, MODELS, BJ,
+  REPO, AUTO, EXP, STATE, LOGS, REPORTS, DATA, MODELS, BJ, PYTHON,
   bj, bjDate, readJson, readText, exists, atomicWrite, writeJson, appendJsonl, log, mask, run,
   acquireLock, withLock, setHealth, loginStatus, sharpSummaries, latestQuota, todayCreditsUsed, avgCreditPerRun, avgDailyCredits,
   quotaPlan, probeOddsApiQuota, kms, normTeam, loadEvents, tail,

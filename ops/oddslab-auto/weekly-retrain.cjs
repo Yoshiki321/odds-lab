@@ -74,7 +74,7 @@ function main() {
     fs.mkdirSync(outDir, { recursive: true });
     const actions = [];
     const multi = path.join(c.REPO, "data", "free_sources", "football_data_multi.jsonl");
-    const fetch = c.run("python", ["tools/fetch_football_data.py", "--seasons", "2425,2526,2627", "--all", "--out", "data/free_sources/football_data_multi.jsonl"], { timeout: 600000 });
+    const fetch = c.run(c.PYTHON, ["tools/fetch_football_data.py", "--seasons", "2425,2526,2627", "--all", "--out", "data/free_sources/football_data_multi.jsonl"], { timeout: 600000 });
     actions.push({ step: "fetch_multi", ok: fetch.ok, ms: fetch.durationMs, err: fetch.ok ? null : c.tail(fetch.stderr || fetch.stdout) });
     c.log(TASK, fetch.ok ? "info" : "warn", `多赛季数据 ${fetch.ok ? "更新成功" : "更新失败，使用已有文件"}`);
 
@@ -84,7 +84,7 @@ function main() {
     }
     const wide = path.join(c.DATA, `training_wide_${day}.jsonl`);
     const attr = path.join(c.REPORTS, `attribution_weekly_${day}.md`);
-    const build = c.run("python", ["tools/build_training_dataset.py", "--football-data", multi, "--out-dataset", wide, "--out-report", attr], { timeout: 600000 });
+    const build = c.run(c.PYTHON, ["tools/build_training_dataset.py", "--football-data", multi, "--out-dataset", wide, "--out-report", attr], { timeout: 600000 });
     actions.push({ step: "build_wide", ok: build.ok, ms: build.durationMs, err: build.ok ? null : c.tail(build.stderr || build.stdout) });
     if (!build.ok || !c.exists(wide)) {
       c.setHealth(TASK, "fail", "训练宽表构建失败", { actions });
@@ -94,7 +94,7 @@ function main() {
     const models = [];
     for (const [target, name] of [["home", "football_residual_v1.json"], ["ah", "football_residual_ah_v2.json"]]) {
       const out = path.join(outDir, name);
-      const r = c.run("python", ["tools/train_residual_model.py", "--football-data", wide, "--target", target, "--out", out], { timeout: 900000 });
+      const r = c.run(c.PYTHON, ["tools/train_residual_model.py", "--football-data", wide, "--target", target, "--out", out], { timeout: 900000 });
       const m = parseModel(out);
       models.push({ sport: "football", target, ok: r.ok, ms: r.durationMs, model: m, err: r.ok ? null : c.tail(r.stderr || r.stdout) });
       c.log(TASK, r.ok ? "info" : "error", `足球 ${target} ${r.ok ? `完成 nEval=${m.nEval} verified=${m.verified}` : "失败"}`);
@@ -108,7 +108,7 @@ function main() {
       nba = { ready: rows >= 300, reason: rows >= 300 ? null : `样本量 ${rows} < 300`, rows, dataset: nbaSets[0] };
       if (nba.ready) {
         const out = path.join(outDir, "basketball_verified.json");
-        const r = c.run("python", ["tools/train_nba_model.py", "--dataset", nbaSets[0], "--out", out], { timeout: 900000 });
+        const r = c.run(c.PYTHON, ["tools/train_nba_model.py", "--dataset", nbaSets[0], "--out", out], { timeout: 900000 });
         models.push({ sport: "nba", target: "spread", ok: r.ok, ms: r.durationMs, model: parseModel(out), err: r.ok ? null : c.tail(r.stderr || r.stdout) });
       }
     }

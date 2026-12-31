@@ -579,7 +579,7 @@ function main() {
   }
 
   c.writeJson(EVENTS_TMP, built.events);
-  const py = c.run("python", [
+  const py = c.run(c.PYTHON, [
     "tools/residual_features.py", EVENTS_TMP,
     "--football", WIDE,
     "--out", FEATURES_TMP,
