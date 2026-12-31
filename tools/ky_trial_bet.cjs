@@ -31,6 +31,7 @@ const parseTime = (s) => {
 (async () => {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
+  const acceptSlippage = args.includes("--accept-slippage");
   const pos = args.filter((a) => !a.startsWith("--"));
   const [mid, hpidWanted, otWanted, amountStr, expOddsStr, expLineStr] = pos;
   if (!dryRun && process.env.TRIAL_CONFIRM !== "YES_I_CONFIRM") deny("试单已锁定：需显式设置环境变量 TRIAL_CONFIRM=YES_I_CONFIRM");
@@ -63,7 +64,12 @@ const parseTime = (s) => {
   const proposal = (proposalState.proposals || []).find((p) => String(p.mid) === String(mid) && p.side === side &&
     Math.abs(Number(p.line) - parseKaiyunLine(expLine)) <= 1e-6 && Number(p.stake) === amount);
   if (!proposal) deny("未找到匹配的当日试单建议（场次/方向/线位/注额）");
-  if (!(Number(proposal.odds) <= expOdds + 1e-9)) deny("预期赔率高于建议赔率");
+  if (!(Number(proposal.odds) <= expOdds + 1e-9)) {
+    const slip = Number(proposal.odds) - expOdds;
+    if (!(acceptSlippage && Number.isFinite(slip) && slip > 0 && slip <= 0.10 + 1e-9)) {
+      deny("预期赔率低于建议赔率（需显式 --accept-slippage，且滑点不超过 0.10）", { proposalOdds: proposal.odds, expect: expOdds, slip: +slip.toFixed(3) });
+    }
+  }
 
   const c = auth.load();
   if (!c || !c.templates) deny("无凭据");
@@ -121,6 +127,7 @@ const parseTime = (s) => {
     line: lineVal, odds: curOdds, amount, stake: amount,
     status: "open", result: null, pnl: null, receiptState: "unknown",
     trial: true, trialMode: cfg.mode, trialProposalAt: proposalState.at || null, proposalEvPct: proposal.evPct,
+    proposalOdds: Number(proposal.odds), slippageFromProposal: +(Number(proposal.odds) - curOdds).toFixed(3),
     verifiedEdge: false, balanceSnapshot: balance,
   };
 
@@ -129,6 +136,7 @@ const parseTime = (s) => {
     hpid: String(hpidWanted), side, line: lineVal, curLine, odds: curOdds, amount,
     kickoffBJ: new Date(kickoffMs + 8 * 3600e3).toISOString().replace("T", " ").slice(0, 19),
     remainMin: +remainMin.toFixed(1), balance, todayStake, dailyMaxStake: cfg.dailyMaxStake, openRows: openRows.length,
+    proposalOdds: Number(proposal.odds), slippageFromProposal: +(Number(proposal.odds) - curOdds).toFixed(3),
   };
   if (dryRun) { console.log(JSON.stringify({ ...preview, note: "dry-run：未写入账本、未提交订单" }, null, 1)); process.exit(0); }
 
