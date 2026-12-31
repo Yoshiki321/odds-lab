@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-30T20:30:01.177Z",
-  "atBJ": "2026-12-31 04:30:01",
+  "at": "2026-12-31T20:30:01.413Z",
+  "atBJ": "2027-01-01 04:30:01",
   "wideRepo": {
-    "file": "..\\odds-lab\\data\\experiment_survival_100\\dataset\\training_wide.jsonl",
+    "file": "..\\..\\data\\experiment_survival_100\\dataset\\training_wide.jsonl",
     "exists": true,
     "rows": 9558,
     "minDate": "2024-08-02",
@@ -61,7 +61,7 @@
         0.000555
       ],
       "generatedAtBJ": "2026-12-22 11:36:47",
-      "ageDays": 8.7,
+      "ageDays": 9.7,
       "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl"
     },
     {
@@ -85,7 +85,7 @@
         0.000328
       ],
       "generatedAtBJ": "2026-12-22 11:36:43",
-      "ageDays": 8.7,
+      "ageDays": 9.7,
       "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl"
     },
     {
@@ -100,7 +100,7 @@
         "rows": 1675
       }
     ],
-    "historyDays": 8,
+    "historyDays": 10,
     "ready": true
   }
 }

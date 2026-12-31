@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-31T19:39:04.884Z",
-  "atBJ": "2027-01-01 03:39:04",
+  "at": "2026-12-31T20:39:04.583Z",
+  "atBJ": "2027-01-01 04:39:04",
   "mode": "model",
   "sport": "nba",
   "signals": 6,
@@ -11,7 +11,7 @@
     "singleMin": 5,
     "cap": 13,
     "balance": 132.75,
-    "sized": 0,
+    "sized": 2,
     "rejected": 4,
     "reasons": {
       "资金分配拒绝": 4
@@ -19,5 +19,5 @@
     "errors": []
   },
   "scannerOk": true,
-  "scannerMs": 7198
+  "scannerMs": 2424
 }
