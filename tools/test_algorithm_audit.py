@@ -70,5 +70,19 @@ class AlgorithmAudit(unittest.TestCase):
         self.assertEqual(nba.evaluate_walk_forward([])["target"], "spread")
 
 
+    def test_nba_dual_baseline_gate(self) -> None:
+        rows = [dict(date=str(date(2025, 11, 1) + timedelta(i // 10)), day_num=float(i // 10),
+                     h_id="H", a_id="A", home_score=115, away_score=100,
+                     spread_line=-4.5, odds_spread=[1.95, 1.95],
+                     delta_line=0.5, b2b_diff=1.0, injury_diff=0.0) for i in range(380)]
+        # 缺少次基线(odds_spread_soft)时，默认 dualBaselineRequired=True 必须 Fail-Closed 保持 verified=False
+        rep_no_alt = nba.evaluate_walk_forward(rows)
+        self.assertTrue(rep_no_alt["dualBaselineRequired"])
+        self.assertEqual(rep_no_alt["nEvalAlt"], 0)
+        self.assertFalse(rep_no_alt["verified"])
+        self.assertEqual(rep_no_alt["featureCoverage"]["zeroInjuryRatio"], 1.0)
+        self.assertIn("2025-26", rep_no_alt["seasonBreakdown"])
+
+
 if __name__ == "__main__":
     unittest.main()

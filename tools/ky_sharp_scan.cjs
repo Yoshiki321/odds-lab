@@ -88,6 +88,7 @@ const SIGMA_NBA_TOTAL = 17.5;
 const VIRTUAL_RE = /梦幻|虚拟|电子|电竞|PANDA|EAFC|VS-|2K/i;
 
 const SHARP_BOOK_PRIORITY = ["pinnacle", "betfair_ex_eu", "matchbook", "lowvig", "betonlineag", "bet365"];
+const SHARP_CONSENSUS_BOOKS = new Set(["pinnacle", "betfair_ex_eu", "matchbook", "lowvig", "betonlineag"]);
 const ODDS_API_SPORTS = {
   football: [
     "soccer_epl",
@@ -164,6 +165,109 @@ function unwrapKy(t) {
   return j;
 }
 
+/**
+ * 解析开云单场盘口接口原始响应，区分：会话失效(0401013)、限流(0401038)、服务忙(0400500)、空数据与正常盘口。
+ */
+function parseMatchBaseResponse(rawText) {
+  let j;
+  try {
+    j = JSON.parse(rawText);
+  } catch {
+    return { ok: false, retryable: true, fatal: false, code: null, reason: "match_base_invalid_json", base: null };
+  }
+  const code = j && j.code !== undefined && j.code !== null ? String(j.code) : null;
+  if (code && code !== "0000000") {
+    if (code === "0401013") {
+      return { ok: false, retryable: false, fatal: true, code, reason: "ky_session_expired_0401013", base: null };
+    }
+    if (code === "0401038" || code === "0400500") {
+      return { ok: false, retryable: true, fatal: false, code, reason: `ky_rate_limited_${code}`, base: null };
+    }
+    return { ok: false, retryable: false, fatal: false, code, reason: `ky_api_err_${code}`, base: null };
+  }
+  let dd = j;
+  try {
+    if (typeof j.data === "string" && j.data.startsWith("H4sI")) {
+      dd = JSON.parse(zlib.gunzipSync(Buffer.from(j.data, "base64")).toString("utf8"));
+    }
+  } catch {
+    return { ok: false, retryable: true, fatal: false, code, reason: "match_base_gunzip_error", base: null };
+  }
+  const list = Array.isArray(dd) ? dd : (Array.isArray(dd && dd.data) ? dd.data : (dd && dd.data && dd.data.mid ? [dd.data] : []));
+  const base = list[0] || null;
+  if (!base || !base.mgt) {
+    return { ok: false, retryable: true, fatal: false, code, reason: "match_base_empty", base: null };
+  }
+  return { ok: true, retryable: false, fatal: false, code: code || "0000000", reason: null, base };
+}
+
+/**
+ * 带限流退避与会话失效快速熔断的单场盘口拉取器（解决连续并发触发 0401038 导致的 match_base_empty 漏扫）。
+ */
+async function fetchMatchBaseWithRetry(fetchOnce, { maxTries = 3, baseDelayMs = 700, jitterMs = 400, sleepFn = null, randFn = Math.random } = {}) {
+  const sleep = sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let last = { ok: false, retryable: false, fatal: false, code: null, reason: "match_base_empty", base: null };
+  for (let attempt = 1; attempt <= maxTries; attempt++) {
+    let raw;
+    try {
+      raw = await fetchOnce(attempt);
+    } catch {
+      last = { ok: false, retryable: true, fatal: false, code: null, reason: "match_base_fetch_error", base: null };
+      if (attempt < maxTries) {
+        await sleep(baseDelayMs * attempt + Math.floor(randFn() * jitterMs));
+        continue;
+      }
+      return { ...last, attempts: attempt };
+    }
+    const parsed = parseMatchBaseResponse(raw);
+    if (parsed.ok || parsed.fatal || !parsed.retryable) {
+      return { ...parsed, attempts: attempt };
+    }
+    last = parsed;
+    if (attempt < maxTries) {
+      await sleep(baseDelayMs * attempt + Math.floor(randFn() * jitterMs));
+    }
+  }
+  return { ...last, attempts: maxTries };
+}
+
+/**
+ * 多尖盘低水反水钱加权共识（仅融合同盘口线的低水尖盘，权重 w_i = 1 / max(0.005, overround_i)）。
+ * 每个尖盘先经 devigConservative 去水，保留单庄主锚作为对比。
+ */
+function combineSharpConsensus(entries) {
+  if (!Array.isArray(entries) || !entries.length) return null;
+  if (entries.length === 1) {
+    const e = entries[0];
+    return {
+      book: e.book,
+      odds: e.odds,
+      fairProbs: e.fairProbs,
+      primaryFairProbs: e.fairProbs,
+      overround: e.overround,
+      consensusBooks: [e.book],
+      consensusBookCount: 1,
+    };
+  }
+  const dim = entries[0].fairProbs.length;
+  const weights = entries.map((e) => 1 / Math.max(0.005, Number.isFinite(e.overround) && e.overround > 0 ? e.overround : 0.02));
+  const wSum = weights.reduce((a, b) => a + b, 0);
+  const probs = new Array(dim).fill(0);
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = 0; j < dim; j++) probs[j] += (weights[i] / wSum) * entries[i].fairProbs[j];
+  }
+  const books = entries.map((e) => e.book);
+  return {
+    book: `consensus(${books.join("+")})`,
+    odds: entries[0].odds,
+    fairProbs: probs,
+    primaryFairProbs: entries[0].fairProbs,
+    overround: entries[0].overround,
+    consensusBooks: books,
+    consensusBookCount: books.length,
+  };
+}
+
 function loadOddsApiKey() {
   if (process.env.ODDS_API_KEY && process.env.ODDS_API_KEY.trim()) {
     return process.env.ODDS_API_KEY.trim();
@@ -196,14 +300,15 @@ function extractSharpFromOddsApiEvent(ev, sport) {
   const primary = sortedBooks[0];
   const updatedAtMs = Date.parse(primary.last_update || "") || Date.now();
 
-  const pickMarket = (marketKey) => {
+  const collectMarket = (marketKey) => {
+    const found = [];
     for (const b of sortedBooks) {
       const m = (b.markets || []).find((x) => x.key === marketKey);
       if (m && Array.isArray(m.outcomes) && m.outcomes.length >= 2) {
-        return { book: b.key, lastUpdateMs: Date.parse(m.last_update || b.last_update || "") || updatedAtMs, outcomes: m.outcomes };
+        found.push({ book: String(b.key || "").toLowerCase(), lastUpdateMs: Date.parse(m.last_update || b.last_update || "") || updatedAtMs, outcomes: m.outcomes });
       }
     }
-    return null;
+    return found;
   };
 
   const out = {
@@ -217,71 +322,66 @@ function extractSharpFromOddsApiEvent(ev, sport) {
     isLiveFeed: true,
   };
 
-  // 1. H2H（足球 1X2 / NBA 独赢）
-  const mH2h = pickMarket("h2h");
-  if (mH2h) {
+  // 1. H2H（足球 1X2 / NBA 独赢，优先融合同玩法多尖盘低水反水钱加权共识）
+  const h2hEntries = [];
+  for (const mH2h of collectMarket("h2h")) {
+    if (h2hEntries.length > 0 && !SHARP_CONSENSUS_BOOKS.has(mH2h.book)) continue;
     const oH = mH2h.outcomes.find((o) => o.name === ev.home_team);
     const oA = mH2h.outcomes.find((o) => o.name === ev.away_team);
     const oD = mH2h.outcomes.find((o) => String(o.name).toLowerCase() === "draw");
     if (sport === "football" && oH && oD && oA) {
       const dv = devigConservative([Number(oH.price), Number(oD.price), Number(oA.price)]);
-      if (dv) {
-        out.h2h = {
-          book: mH2h.book,
-          odds: [Number(oH.price), Number(oD.price), Number(oA.price)],
-          fairProbs: dv.probs, // [pH, pD, pA]
-          overround: dv.overround,
-        };
-      }
+      if (dv) h2hEntries.push({ book: mH2h.book, odds: [Number(oH.price), Number(oD.price), Number(oA.price)], fairProbs: dv.probs, overround: dv.overround });
     } else if (sport === "nba" && oH && oA) {
       const dv = devigConservative([Number(oH.price), Number(oA.price)]);
-      if (dv) {
-        out.h2h = {
-          book: mH2h.book,
-          odds: [Number(oH.price), Number(oA.price)],
-          fairProbs: dv.probs, // [pHome, pAway]
-          overround: dv.overround,
-        };
-      }
+      if (dv) h2hEntries.push({ book: mH2h.book, odds: [Number(oH.price), Number(oA.price)], fairProbs: dv.probs, overround: dv.overround });
     }
+    if (h2hEntries.length === 1 && !SHARP_CONSENSUS_BOOKS.has(mH2h.book)) break;
+  }
+  if (h2hEntries.length) {
+    out.h2h = combineSharpConsensus(h2hEntries);
   }
 
-  // 2. Spreads（足球亚盘 / NBA 让分）
-  const mSp = pickMarket("spreads");
-  if (mSp) {
+  // 2. Spreads（足球亚盘 / NBA 让分，仅融合与主尖盘完全同线的低水尖盘共识）
+  const spList = collectMarket("spreads");
+  const spEntries = [];
+  let primarySpLine = null;
+  for (const mSp of spList) {
+    if (spEntries.length > 0 && !SHARP_CONSENSUS_BOOKS.has(mSp.book)) continue;
     const oH = mSp.outcomes.find((o) => o.name === ev.home_team);
     const oA = mSp.outcomes.find((o) => o.name === ev.away_team);
     if (oH && oA && Number.isFinite(Number(oH.point))) {
+      const line = Number(oH.point);
+      if (primarySpLine === null) primarySpLine = line;
+      else if (Math.abs(line - primarySpLine) > 1e-6) continue;
       const dv = devigConservative([Number(oH.price), Number(oA.price)]);
-      if (dv) {
-        out.spread = {
-          book: mSp.book,
-          line: Number(oH.point), // 主队视角让球/让分线
-          odds: [Number(oH.price), Number(oA.price)],
-          fairProbs: dv.probs, // [pHomeCover, pAwayCover]
-          overround: dv.overround,
-        };
-      }
+      if (dv) spEntries.push({ book: mSp.book, line, odds: [Number(oH.price), Number(oA.price)], fairProbs: dv.probs, overround: dv.overround });
+      if (spEntries.length === 1 && !SHARP_CONSENSUS_BOOKS.has(mSp.book)) break;
     }
   }
+  if (spEntries.length) {
+    out.spread = { ...combineSharpConsensus(spEntries), line: primarySpLine };
+  }
 
-  // 3. Totals（大小球 / NBA 总分）
-  const mTot = pickMarket("totals");
-  if (mTot) {
+  // 3. Totals（大小球 / NBA 总分，仅融合同线低水尖盘共识）
+  const totList = collectMarket("totals");
+  const totEntries = [];
+  let primaryTotLine = null;
+  for (const mTot of totList) {
+    if (totEntries.length > 0 && !SHARP_CONSENSUS_BOOKS.has(mTot.book)) continue;
     const oOv = mTot.outcomes.find((o) => String(o.name).toLowerCase() === "over");
     const oUn = mTot.outcomes.find((o) => String(o.name).toLowerCase() === "under");
     if (oOv && oUn && Number.isFinite(Number(oOv.point))) {
+      const line = Number(oOv.point);
+      if (primaryTotLine === null) primaryTotLine = line;
+      else if (Math.abs(line - primaryTotLine) > 1e-6) continue;
       const dv = devigConservative([Number(oOv.price), Number(oUn.price)]);
-      if (dv) {
-        out.total = {
-          book: mTot.book,
-          line: Number(oOv.point),
-          odds: [Number(oOv.price), Number(oUn.price)],
-          fairProbs: dv.probs, // [pOver, pUnder]
-          overround: dv.overround,
-        };
-      }
+      if (dv) totEntries.push({ book: mTot.book, line, odds: [Number(oOv.price), Number(oUn.price)], fairProbs: dv.probs, overround: dv.overround });
+      if (totEntries.length === 1 && !SHARP_CONSENSUS_BOOKS.has(mTot.book)) break;
     }
+  }
+  if (totEntries.length) {
+    out.total = { ...combineSharpConsensus(totEntries), line: primaryTotLine };
   }
 
   return out.h2h || out.spread || out.total ? out : null;
@@ -822,6 +922,9 @@ async function main() {
   const alignStats = {};
   const diagAt = new Date().toISOString();
   let matchedCount = 0;
+  let retriesSucceeded = 0;
+  let sessionExpiredAborted = false;
+  const paceMs = Number.isFinite(opts.paceMs) && opts.paceMs >= 0 ? opts.paceMs : 350;
 
   // 扩大扫描上限：热门联赛正赛常排在青年队/低级别赛之后，200 会截掉欧冠等主流场次
   for (const m of fut.slice(0, 1200)) {
@@ -844,16 +947,23 @@ async function main() {
       });
     };
 
-    let base;
-    try {
+    if (matchedCount > 1 && paceMs > 0) {
+      await new Promise((r) => setTimeout(r, paceMs));
+    }
+    const fetched = await fetchMatchBaseWithRetry(async () => {
       const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
-      const dd = unwrapKy(await httpsPost(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers));
-      base = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
-    } catch {
-      skip("match_base_fetch_error");
+      return httpsPost(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers);
+    }, { maxTries: 3, baseDelayMs: 700, jitterMs: 400 });
+    if (!fetched.ok) {
+      skip(fetched.reason || "match_base_empty");
+      if (fetched.fatal) {
+        sessionExpiredAborted = true;
+        break;
+      }
       continue;
     }
-    if (!base || !base.mgt) { skip("match_base_empty"); continue; }
+    if (fetched.attempts > 1) retriesSucceeded++;
+    const base = fetched.base;
 
     const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
     const kickoff = new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
@@ -932,7 +1042,7 @@ async function main() {
       type: "summary", at: diagAt, source: sharpData.source, sport: opts.sport, hours: opts.hours, minEv: opts.minEv,
       activeLeagues: (sharpData.activeLeagues || []).length, sharpEvents: sharpData.events.length, futureMatches: fut.length,
       alignStats, aligned: matchedCount, evaluatedOffers: diagRows.length, candidates: rows.length,
-      skippedAligned: skipRows.length, skipStats,
+      skippedAligned: skipRows.length, skipStats, retriesSucceeded, sessionExpiredAborted,
       creditsUsed: sharpData.creditsUsed ?? 0, creditsRemaining: sharpData.creditsRemaining ?? null, cacheHits: sharpData.cacheHits ?? 0,
     };
     fs.appendFileSync(evalFile, [summary, ...diagRows.map((r) => ({ type: "edge", ...r })), ...skipRows.map((r) => ({ type: "skip", ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
@@ -949,6 +1059,10 @@ module.exports = {
   evaluateCrossBookEdge,
   detectActiveOddsApiSports,
   buildBestPriceArchiveLine,
+  parseMatchBaseResponse,
+  fetchMatchBaseWithRetry,
+  combineSharpConsensus,
+  SHARP_CONSENSUS_BOOKS,
   DEFAULT_SHARP_OPTS,
 };
 

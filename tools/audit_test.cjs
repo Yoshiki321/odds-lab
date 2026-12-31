@@ -142,3 +142,26 @@ test("过期且无存活进程的残留账本锁自动回收，执行器支持�
   assert.equal(computePaperBalance(200, { realizedPnl: 35.5, openRisk: 40 }), 195.5);
   assert.equal(computePaperBalance(200, { realizedPnl: -180, openRisk: 50 }), 0);
 });
+
+test("跨庄单场盘口拉取：0401038 限流退避重试恢复，0401013 会话失效立即熔断", async () => {
+  const { fetchMatchBaseWithRetry } = require("./ky_sharp_scan.cjs");
+  let calls = 0;
+  const recovered = await fetchMatchBaseWithRetry(async () => {
+    calls++;
+    if (calls < 3) return JSON.stringify({ code: "0401038", msg: "当前访问人数过多" });
+    return JSON.stringify({ code: "0000000", data: [{ mid: "5988101", mgt: Date.now() + 3600e3 }] });
+  }, { maxTries: 3, sleepFn: async () => {} });
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.attempts, 3);
+  assert.equal(recovered.base.mid, "5988101");
+
+  let expiredCalls = 0;
+  const expired = await fetchMatchBaseWithRetry(async () => {
+    expiredCalls++;
+    return JSON.stringify({ code: "0401013", msg: "session expired" });
+  }, { maxTries: 3, sleepFn: async () => {} });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.fatal, true);
+  assert.equal(expired.reason, "ky_session_expired_0401013");
+  assert.equal(expiredCalls, 1);
+});
