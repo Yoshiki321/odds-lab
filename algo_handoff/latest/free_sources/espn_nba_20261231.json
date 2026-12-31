@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T21:24:04.421601+00:00",
+  "fetchedAtUtc": "2026-12-31T22:24:03.998793+00:00",
   "count": 9,
   "events": [
     {
@@ -22,7 +22,7 @@
             {
               "name": "Grant Williams",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -75,11 +75,11 @@
       "eventId": "401910227",
       "name": "Milwaukee Bucks at Atlanta Hawks",
       "kickoffUtc": "2026-12-31T20:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Atlanta Hawks",
       "away": "Milwaukee Bucks",
-      "homeScore": "62",
-      "awayScore": "48",
+      "homeScore": "128",
+      "awayScore": "111",
       "injuries": [
         {
           "team": "Atlanta Hawks",
@@ -153,11 +153,11 @@
       "eventId": "401910228",
       "name": "LA Clippers at Cleveland Cavaliers",
       "kickoffUtc": "2026-12-31T20:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Cleveland Cavaliers",
       "away": "LA Clippers",
-      "homeScore": "73",
-      "awayScore": "65",
+      "homeScore": "135",
+      "awayScore": "123",
       "injuries": [
         {
           "team": "Cleveland Cavaliers",
@@ -210,8 +210,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Indiana Pacers",
       "away": "Orlando Magic",
-      "homeScore": "49",
-      "awayScore": "64",
+      "homeScore": "107",
+      "awayScore": "135",
       "injuries": [
         {
           "team": "Indiana Pacers",
@@ -279,11 +279,11 @@
       "eventId": "401910230",
       "name": "Denver Nuggets at Minnesota Timberwolves",
       "kickoffUtc": "2026-12-31T21:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_HALFTIME",
       "home": "Minnesota Timberwolves",
       "away": "Denver Nuggets",
-      "homeScore": "20",
-      "awayScore": "17",
+      "homeScore": "53",
+      "awayScore": "53",
       "injuries": [
         {
           "team": "Minnesota Timberwolves",
