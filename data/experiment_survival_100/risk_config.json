@@ -7,9 +7,15 @@
   "noMartingale": true,
   "noRecharge": true,
   "noRaiseLimits": true,
-  "singleMin": 20,
-  "singleMax": 1000000,
+  "singleMin": 5,
+  "singleMax": 10,
   "history": [
+    {
+      "at": "2026-12-24T14:40+08:00",
+      "change": "按用户最新授权「全都授权。账号上也就100块。你随便弄」并适配约 100 元账户：单注下限 singleMin 20→5，单注上限 singleMax 1000000→10；其余不变（dailyMaxRisk 100 / maxConcurrentOpenRisk 30 / experimentMaxLoss 100 / initialCapital 100）。代码层仍保留单笔不超过账户 10% 与并发窗口 15% 的硬上限。",
+      "unchanged": "noLeverage/noMartingale/noRecharge/noRaiseLimits 均保持 true；已实现亏损 46.85（44 笔历史订单）与连亏计数不随配置重置；用户本人人工订单不纳入自动账本。",
+      "note": "本次仅调整自动信号风控参数；模型尚未通过样本外验证，真实下单仍保持 HOLD/人工确认。"
+    },
     {
       "at": "2026-12-15T11:05+08:00",
       "change": "用户指令「实单下注 20起」：单注下限 singleMin 10→20；其余不变（singleMax 1000000 / dailyMaxRisk 100 / maxConcurrentOpenRisk 30 / experimentMaxLoss 100 / initialCapital 100）",
@@ -35,6 +41,12 @@
       "at": "2026-11-19T08:22:08.612Z",
       "change": "按用户审计指令：未结上限 5→3（临时，待审计结论）",
       "unchanged": "单注2/日5/累计20"
+    },
+    {
+      "at": "2026-12-28T07:56:03.222Z",
+      "change": "用户明确授权新增小额试水规则（独立于已验证模型门禁）：5~10 元/单、日上限 20 元、逐单人工确认后才可提交；不修改任何模型的 verified，不放宽样本外验证标准，不恢复旧 live-bet 脚本。",
+      "reason": "长期无实单，用户在知悉无正 EV 验证与亏损风险后明确要求改规则",
+      "unchanged": "singleMin/max、dailyMaxRisk、maxConcurrentOpenRisk、experimentMaxLoss、initialCapital 与全部硬上限均不变"
     }
   ]
 }

@@ -1,0 +1,23 @@
+{
+  "active": true,
+  "authorizedBy": "用户明确授权（2026-12-28，知悉无正 EV 验证及亏损风险）",
+  "mode": "small_trial_manual_confirm",
+  "singleMin": 5,
+  "singleMax": 10,
+  "fixedStake": 5,
+  "dailyMaxStake": 20,
+  "maxOpenTrialOrders": 1,
+  "autoSubmit": false,
+  "requireManualConfirm": true,
+  "neverModifyVerified": true,
+  "neverRelaxModelGate": true,
+  "neverRestoreLegacyLiveBetting": true,
+  "selection": "仅使用 ky_sharp_scan.cjs 当日真实评估且同线(sameLine=true)的报价，按 evPct 降序；样本外未验证出正EV，因此单注固定 5 元",
+  "warning": "无统计显著正 EV 依据，仅小额试水，可能产生真实亏损；每单必须由用户单独确认后人工提交。",
+  "history": [
+    {
+      "at": "2026-12-28T08:00:00.000Z",
+      "change": "用户明确改小额试水规则；与原“不得降低验证标准/不得改 verified”约定冲突，按用户最新明确授权单独建档，不改主门禁。"
+    }
+  ]
+}

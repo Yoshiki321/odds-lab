@@ -58,6 +58,7 @@
 ## 6. 安全边界
 
 - 实单准入只读；`MANUAL_REVIEW` 也只写告警并等待人工。
+- 小额试水（2026-12-28 用户明确授权）：独立配置 `data/experiment_survival_100/trial_config.json`（5 元/单、日上限 20 元、最多 1 单在途），`trial-order.cjs` 仅生成只读建议，逐单必须用户独立人工确认后自行提交；不修改任何模型 `verified`、不放宽样本外门禁、不自动下单、不恢复旧实单脚本。
 - 所有旧实单任务保持暂停；`live-bet.ps1` 含已移除的 `ALLOW_UNVERIFIED_MODEL` 与 `live + sharp`，兼容性检查会报告，禁止恢复。
 - 不修改 `risk_config.json`（仅用户明确授权后调整并写入 `history`）、真实账本、账户凭据、数据库配置。
 - 影子信号写入 `state/shadow_signals.jsonl`，与真实账本隔离。
