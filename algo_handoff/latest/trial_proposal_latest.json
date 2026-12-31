@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-31T14:30:28.100Z",
+  "atBJ": "2026-12-31 22:30:28",
+  "task": "trial-order",
+  "mode": "small_trial_manual_confirm",
+  "loginOk": true,
+  "ledgerOk": true,
+  "todayStake": 0,
+  "dailyMaxStake": 20,
+  "edgesScanned": 4,
+  "ok": true,
+  "reason": "已生成待人工确认的小额试水建议",
+  "remaining": 15,
+  "proposals": [
+    {
+      "mid": "5988098",
+      "home": "克利夫兰骑士",
+      "away": "洛杉矶快船",
+      "league": "NBA",
+      "market": "1x2",
+      "side": "客",
+      "line": -11.5,
+      "odds": 1.96,
+      "evPct": -2.0000000000000018,
+      "sharpBook": "pinnacle",
+      "scannedAt": "2026-12-31T13:19:05.142Z",
+      "kickoffMs": 1798747200000,
+      "kickoffBJ": "2027-01-01 04:00:00",
+      "stake": 5,
+      "mode": "small_trial_manual_confirm",
+      "requiresManualConfirm": true,
+      "autoSubmit": false,
+      "verifiedEdge": false,
+      "warning": "无统计显著正 EV 依据，仅小额试水，可能产生真实亏损；每单必须由用户单独确认后人工提交。"
+    }
+  ],
+  "note": "只读建议：未自动提交任何订单；须用户逐单确认后自行下单并登记，登记时标记 trial=true。"
+}
