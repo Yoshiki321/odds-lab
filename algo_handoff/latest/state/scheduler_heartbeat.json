@@ -1,15 +1,23 @@
 {
-  "at": "2026-12-31T19:09:04.516Z",
-  "atBJ": "2027-01-01 03:09:04",
+  "at": "2026-12-31T19:39:12.551Z",
+  "atBJ": "2027-01-01 03:39:12",
   "events48h": 17,
-  "dueStages": 5,
+  "dueStages": 3,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2798,
-      "stages": 5,
+      "ms": 3063,
+      "stages": 3,
       "err": null
+    },
+    {
+      "action": "shadow_model",
+      "sport": "nba",
+      "ok": true,
+      "signals": 6,
+      "skipped": null,
+      "ms": 7822
     }
   ],
   "nextEvent": {

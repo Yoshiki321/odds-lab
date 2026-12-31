@@ -2,18 +2,18 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T18:09:07.804143+00:00",
+  "fetchedAtUtc": "2026-12-31T19:24:04.639866+00:00",
   "count": 9,
   "events": [
     {
       "eventId": "401910226",
       "name": "San Antonio Spurs at Charlotte Hornets",
       "kickoffUtc": "2026-12-31T18:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_HALFTIME",
       "home": "Charlotte Hornets",
       "away": "San Antonio Spurs",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "58",
+      "awayScore": "55",
       "injuries": [
         {
           "team": "Charlotte Hornets",
@@ -86,6 +86,12 @@
           "count": 5,
           "players": [
             {
+              "name": "Jock Landale",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            },
+            {
               "name": "Mouhamed Gueye",
               "position": "F",
               "status": "Out",
@@ -106,12 +112,6 @@
             {
               "name": "Asa Newell",
               "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Henri Veesaar",
-              "position": "C",
               "status": "Out",
               "detail": ""
             }
@@ -179,18 +179,12 @@
         },
         {
           "team": "LA Clippers",
-          "count": 5,
+          "count": 4,
           "players": [
             {
               "name": "Baba Miller",
               "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Keaton Wagler",
-              "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
@@ -227,22 +221,16 @@
       "injuries": [
         {
           "team": "Indiana Pacers",
-          "count": 4,
+          "count": 3,
           "players": [
             {
-              "name": "T.J. McConnell",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Tyrese Haliburton",
+              "name": "Quenton Jackson",
               "position": "G",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Quenton Jackson",
+              "name": "Tyrese Haliburton",
               "position": "G",
               "status": "Out",
               "detail": ""
@@ -383,8 +371,14 @@
       "injuries": [
         {
           "team": "Sacramento Kings",
-          "count": 5,
+          "count": 4,
           "players": [
+            {
+              "name": "De'Andre Hunter",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
             {
               "name": "Leaky Black",
               "position": "F",
@@ -394,18 +388,6 @@
             {
               "name": "Gabe Vincent",
               "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "De'Andre Hunter",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Keegan Murray",
-              "position": "F",
               "status": "Out",
               "detail": ""
             },
@@ -443,16 +425,22 @@
       "injuries": [
         {
           "team": "New Orleans Pelicans",
-          "count": 2,
+          "count": 3,
           "players": [
             {
-              "name": "Michael Porter Jr.",
+              "name": "Zion Williamson",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Saddiq Bey",
               "position": "F",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Saddiq Bey",
+              "name": "Michael Porter Jr.",
               "position": "F",
               "status": "Day-To-Day",
               "detail": ""
@@ -464,13 +452,13 @@
           "count": 2,
           "players": [
             {
-              "name": "Chris Manon",
-              "position": "G",
+              "name": "Walker Kessler",
+              "position": "C",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Cameron Carr",
+              "name": "Chris Manon",
               "position": "G",
               "status": "Day-To-Day",
               "detail": ""
@@ -527,8 +515,15 @@
         },
         {
           "team": "Miami Heat",
-          "count": 0,
-          "players": []
+          "count": 1,
+          "players": [
+            {
+              "name": "Tim Hardaway Jr.",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
         }
       ]
     },

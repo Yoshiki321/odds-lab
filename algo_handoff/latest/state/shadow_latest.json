@@ -1,9 +1,9 @@
 {
-  "at": "2026-12-31T18:39:02.035Z",
-  "atBJ": "2027-01-01 02:39:02",
+  "at": "2026-12-31T19:39:04.884Z",
+  "atBJ": "2027-01-01 03:39:04",
   "mode": "model",
   "sport": "nba",
-  "signals": 10,
+  "signals": 6,
   "skipped": null,
   "quota": null,
   "funding": {
@@ -11,13 +11,13 @@
     "singleMin": 5,
     "cap": 13,
     "balance": 132.75,
-    "sized": 2,
-    "rejected": 6,
+    "sized": 0,
+    "rejected": 4,
     "reasons": {
-      "资金分配拒绝": 6
+      "资金分配拒绝": 4
     },
     "errors": []
   },
   "scannerOk": true,
-  "scannerMs": 8361
+  "scannerMs": 7198
 }
