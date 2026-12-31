@@ -129,12 +129,15 @@ function main() {
     const st = run(GIT, ["-C", ROOT, "status", "--porcelain", "--", "data/experiment_survival_100/eval_logs"], { env: GIT_ENV });
     if (st.stdout) {
       run(GIT, ["-C", ROOT, "add", "data/experiment_survival_100/eval_logs"], { env: GIT_ENV });
-      const c = run(GIT, ["-C", ROOT, "-c", "user.name=Yoshiki321", "-c", "user.email=43903058@qq.com", "commit", "-m", `data: 自动同步采集评估日志 ${bjStamp(now)}`], { env: GIT_ENV, timeout: 60000 });
-      if (c.ok) {
-        const p = run(GIT, ["-C", ROOT, "push", GH, "main"], { env: GIT_ENV, timeout: 120000 });
-        mainPushed = p.ok;
-        if (!p.ok) notes.push("main push failed " + String(p.stderr || "").slice(0, 120));
-      } else notes.push("main commit failed " + String(c.stderr || "").slice(0, 120));
+      const staged = run(GIT, ["-C", ROOT, "diff", "--cached", "--quiet", "--", "data/experiment_survival_100/eval_logs"], { env: GIT_ENV });
+      if (staged.status === 1) {
+        const c = run(GIT, ["-C", ROOT, "-c", "user.name=Yoshiki321", "-c", "user.email=43903058@qq.com", "commit", "-m", `data: 自动同步采集评估日志 ${bjStamp(now)}`], { env: GIT_ENV, timeout: 60000 });
+        if (c.ok) {
+          const p = run(GIT, ["-C", ROOT, "push", GH, "main"], { env: GIT_ENV, timeout: 120000 });
+          mainPushed = p.ok;
+          if (!p.ok) notes.push("main push failed " + String(p.stderr || "").slice(0, 120));
+        } else notes.push("main commit failed " + String(c.stderr || "").slice(0, 120));
+      }
     }
   } else { notes.push("eval_logs missing in bundle"); }
 
