@@ -17,6 +17,7 @@ const https = require("node:https");
 const auth = require("./ky_api_auth.cjs");
 const { devigPower, nbaMuFromMoneyline, nbaSpreadProbs, calcThreeStateEV } = require("./pricing.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
+const { fetchMatchBaseWithRetry } = require("./ky_sharp_scan.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const FREE_DIR = path.join(ROOT, "data", "free_sources");
@@ -130,15 +131,29 @@ async function main() {
   const espn = loadLatestEspnNbaIntel();
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
+  const skipStats = {};
+  let retriesSucceeded = 0;
+  let sessionExpiredAborted = false;
+  const bumpSkip = (r) => { skipStats[r] = (skipStats[r] || 0) + 1; };
+  const targetMatches = fut.slice(0, 60);
 
-  for (const m of fut.slice(0, 60)) {
-    let base;
-    try {
-      const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
-      const dd = unwrap(await post(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers));
-      base = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
-    } catch { continue; }
-    if (!base || !base.mgt) continue;
+  for (let idx = 0; idx < targetMatches.length; idx++) {
+    const m = targetMatches[idx];
+    const fetched = await fetchMatchBaseWithRetry(t2, m.mid, {
+      postFn: post,
+      firstRequest: idx === 0,
+    });
+    if (fetched.attempts > 1 && fetched.ok) retriesSucceeded++;
+    if (!fetched.ok) {
+      bumpSkip(fetched.reason || "match_base_empty");
+      if (fetched.fatal) {
+        sessionExpiredAborted = true;
+        break;
+      }
+      continue;
+    }
+    const base = fetched.base;
+    if (!base || !base.mgt) { bumpSkip("match_base_missing_mgt"); continue; }
     const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
     const mlGrp = groups.find((g) => String(g.hpid) === "37");
     const spGrp = groups.find((g) => String(g.hpid) === "39");
@@ -197,7 +212,7 @@ async function main() {
     const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
     const at = new Date().toISOString();
     const file = path2.join(dir, `nba_${day}.jsonl`);
-    const summary = { type: "summary", at, sport: "nba", hours, minEv, scanned: rows.length, candidates: good.length, espnIntelLoaded: rows.some((r) => r.espnIntelLoaded) };
+    const summary = { type: "summary", at, sport: "nba", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, espnIntelLoaded: !!espn };
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("nba_scanned=" + rows.length + " candidates=" + good.length);

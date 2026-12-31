@@ -9,6 +9,7 @@ const https = require("node:https");
 const auth = require("./ky_api_auth.cjs");
 const { devigPower, dcScoreMatrix, dcHandicapProbs, fitDixonColesJoint, calcThreeStateEV } = require("./pricing.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
+const { fetchMatchBaseWithRetry } = require("./ky_sharp_scan.cjs");
 
 const VIRTUAL = /梦幻|虚拟|电子|电竞|PANDA|EAFC|VS-|2K/i;
 const HTTP_TIMEOUT_MS = 15000;
@@ -111,16 +112,30 @@ async function main() {
 
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
-  for (const m of fut.slice(0, 200)) {
+  const skipStats = {};
+  let retriesSucceeded = 0;
+  let sessionExpiredAborted = false;
+  let reqCount = 0;
+  const bumpSkip = (r) => { skipStats[r] = (skipStats[r] || 0) + 1; };
+  const targetMatches = fut.slice(0, 200);
+  for (const m of targetMatches) {
     const league = String(m.tnjc || "");
     if (VIRTUAL.test(league) || VIRTUAL.test(String(m.mhn || ""))) continue;
-    let base;
-    try {
-      const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
-      const dd = unwrap(await post(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers));
-      base = (Array.isArray(dd) ? dd : (dd && dd.data) || [])[0];
-    } catch { continue; }
-    if (!base || !base.mgt) continue;
+    const fetched = await fetchMatchBaseWithRetry(t2, m.mid, {
+      postFn: post,
+      firstRequest: reqCount++ === 0,
+    });
+    if (fetched.attempts > 1 && fetched.ok) retriesSucceeded++;
+    if (!fetched.ok) {
+      bumpSkip(fetched.reason || "match_base_empty");
+      if (fetched.fatal) {
+        sessionExpiredAborted = true;
+        break;
+      }
+      continue;
+    }
+    const base = fetched.base;
+    if (!base || !base.mgt) { bumpSkip("match_base_missing_mgt"); continue; }
     const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
     const names = {};
     for (const p of base.hpsPns || []) names[p.hpid] = p.hpn;
@@ -199,7 +214,7 @@ async function main() {
     const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
     const at = new Date().toISOString();
     const file = path2.join(dir, `dc_${day}.jsonl`);
-    const summary = { type: "summary", at, sport: "football", hours, minEv, scanned: rows.length, candidates: good.length, qualityRejectedHighEv: rejectedHighEv };
+    const summary = { type: "summary", at, sport: "football", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, qualityRejectedHighEv: rejectedHighEv };
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("scanned=" + rows.length + " candidates=" + good.length + " quality_rejected=" + rejectedHighEv);
