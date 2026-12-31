@@ -85,10 +85,14 @@ function main() {
     // copy extracted bundle dirs/files into latest
     for (const name of fs.readdirSync(dataDir)) {
       const src = path.join(dataDir, name);
-      const dst = path.join(latest, name === "reports" ? "reports" : name);
-      fs.mkdirSync(dst, { recursive: true });
-      for (const f of fs.readdirSync(src)) {
-        if (fs.statSync(path.join(src, f)).isFile()) fs.copyFileSync(path.join(src, f), path.join(dst, f));
+      if (fs.statSync(src).isDirectory()) {
+        const dst = path.join(latest, name);
+        fs.mkdirSync(dst, { recursive: true });
+        for (const f of fs.readdirSync(src)) {
+          if (fs.statSync(path.join(src, f)).isFile()) fs.copyFileSync(path.join(src, f), path.join(dst, f));
+        }
+      } else {
+        fs.copyFileSync(src, path.join(latest, name));
       }
     }
     // compat flat files expected by earlier handoff
