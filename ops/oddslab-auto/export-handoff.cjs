@@ -77,7 +77,7 @@ function main() {
   fs.writeFileSync(path.join(stage, "sync_meta.json"), JSON.stringify({ exportedAt: new Date().toISOString(), exportedAtBJ: bjStamp(now), files }, null, 2)); files++;
 
   const tarOut = path.join(os.tmpdir(), `oddslab_handoff_${now}.tgz`);
-  const r = cp.spawnSync("tar", ["-czf", tarOut, "-C", os.tmpdir(), path.basename(stage)], { encoding: "utf8", windowsHide: true });
+  const r = cp.spawnSync("tar", ["-czf", tarOut, "-C", stage, "."], { encoding: "utf8", windowsHide: true });
   try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
   if (r.status !== 0) { console.log(JSON.stringify({ ok: false, error: String(r.stderr || r.error || "").slice(0, 200) })); process.exit(1); }
   console.log(JSON.stringify({ ok: true, tar: tarOut, files }));
