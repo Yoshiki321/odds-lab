@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-31T16:54:01.535Z",
+  "atBJ": "2027-01-01 00:54:01",
+  "events48h": 18,
+  "dueStages": 0,
+  "actions": [],
+  "nextEvent": {
+    "sport": "nba",
+    "source": "data/odds/_latest",
+    "mid": "2043817",
+    "league": "美职篮",
+    "home": "黄蜂",
+    "away": "马刺",
+    "kickoffMs": 1798740000000,
+    "key": "nba|黄蜂|马刺|29979000"
+  }
+}

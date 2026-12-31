@@ -1,0 +1,112 @@
+{
+  "at": "2026-12-27T20:51:26.549Z",
+  "atBJ": "2026-12-28 04:51:26",
+  "wideRows": 9806,
+  "models": [
+    {
+      "sport": "football",
+      "target": "home",
+      "ok": true,
+      "ms": 157892,
+      "model": {
+        "exists": true,
+        "target": "home",
+        "nEval": 9746,
+        "nEvalAlt": 9746,
+        "verified": false,
+        "oosBeatsBaseline": false,
+        "brier": 0.21395,
+        "marketBrier": 0.213775,
+        "logLoss": 0.615288,
+        "marketLogLoss": 0.614887,
+        "brierDiffCi95": [
+          -0.000156,
+          0.000509
+        ],
+        "altBrierDiffCi95": [
+          -0.000307,
+          0.00052
+        ],
+        "totalLoaded": 9806,
+        "dataset": "C:\\zs\\oddslab-auto\\data\\training_wide_2026-12-28.jsonl",
+        "generatedAtBJ": "2026-12-28 04:48:46"
+      },
+      "err": null
+    },
+    {
+      "sport": "football",
+      "target": "ah",
+      "ok": true,
+      "ms": 150387,
+      "model": {
+        "exists": true,
+        "target": "ah",
+        "nEval": 9073,
+        "nEvalAlt": 9073,
+        "verified": false,
+        "oosBeatsBaseline": false,
+        "brier": 0.24955,
+        "marketBrier": 0.249534,
+        "logLoss": 0.692368,
+        "marketLogLoss": 0.692342,
+        "brierDiffCi95": [
+          -0.000168,
+          0.000213
+        ],
+        "altBrierDiffCi95": [
+          -0.000247,
+          0.000322
+        ],
+        "totalLoaded": 9806,
+        "dataset": "C:\\zs\\oddslab-auto\\data\\training_wide_2026-12-28.jsonl",
+        "generatedAtBJ": "2026-12-28 04:51:16"
+      },
+      "err": null
+    },
+    {
+      "sport": "nba",
+      "target": "spread",
+      "ok": true,
+      "ms": 9762,
+      "model": {
+        "exists": true,
+        "target": "spread",
+        "nEval": 1607,
+        "verified": false,
+        "oosBeatsBaseline": false,
+        "brier": 0.250897,
+        "marketBrier": 0.249705,
+        "logLoss": 0.695006,
+        "marketLogLoss": 0.692558,
+        "brierDiffCi95": [
+          -0.000001,
+          0.002479
+        ],
+        "totalLoaded": 1675,
+        "dataset": "C:\\zs\\oddslab-auto\\data\\nba_wide.jsonl",
+        "generatedAtBJ": "2026-12-28 04:51:26"
+      },
+      "err": null
+    }
+  ],
+  "nba": {
+    "ready": true,
+    "reason": null,
+    "rows": 1675,
+    "dataset": "C:\\zs\\oddslab-auto\\data\\nba_wide.jsonl"
+  },
+  "actions": [
+    {
+      "step": "fetch_multi",
+      "ok": true,
+      "ms": 64000,
+      "err": null
+    },
+    {
+      "step": "build_wide",
+      "ok": true,
+      "ms": 3555,
+      "err": null
+    }
+  ]
+}

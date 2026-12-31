@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-31T07:15:01.159Z",
+  "atBJ": "2026-12-31 15:15:01",
+  "task": "residual-features",
+  "now": 1798701301035,
+  "nowNote": "real-now",
+  "dryRun": false,
+  "eventsOut": null,
+  "out": "C:\\zs\\odds-lab\\data\\experiment_survival_100\\runtime\\residual_features.json",
+  "counts": {
+    "summaries": 0,
+    "sharpEntries": 5,
+    "edgeGroups": 0,
+    "paired": 0,
+    "emitted": 0,
+    "skipped": {},
+    "skipExamples": {}
+  },
+  "events": [],
+  "noop": true,
+  "reason": "没有同时点同线且通过全部校验的赛前报价，保留现有特征文件不变"
+}

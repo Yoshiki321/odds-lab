@@ -1,0 +1,106 @@
+{
+  "at": "2026-12-30T20:30:01.177Z",
+  "atBJ": "2026-12-31 04:30:01",
+  "wideRepo": {
+    "file": "..\\odds-lab\\data\\experiment_survival_100\\dataset\\training_wide.jsonl",
+    "exists": true,
+    "rows": 9558,
+    "minDate": "2024-08-02",
+    "maxDate": "2026-12-14",
+    "duplicates": 0,
+    "futureRows": 0,
+    "unparsableOrMissingScore": 0,
+    "nulls": {
+      "sharpOpen1x2": 0,
+      "sharpOpenAh": 1,
+      "hg": 0,
+      "ag": 0,
+      "hst": 2
+    }
+  },
+  "wideFresh": {
+    "file": "data\\training_wide.jsonl",
+    "exists": true,
+    "rows": 9806,
+    "minDate": "2024-08-02",
+    "maxDate": "2026-12-22",
+    "duplicates": 0,
+    "futureRows": 0,
+    "unparsableOrMissingScore": 0,
+    "nulls": {
+      "sharpOpen1x2": 0,
+      "sharpOpenAh": 1,
+      "hg": 0,
+      "ag": 0,
+      "hst": 2
+    }
+  },
+  "residualFeatures": {
+    "exists": false,
+    "file": "runtime/residual_features.json"
+  },
+  "models": [
+    {
+      "file": "model/football_residual_v1.json",
+      "exists": true,
+      "target": "home",
+      "nEval": 9498,
+      "nEvalAlt": 9498,
+      "verified": false,
+      "oosBeatsBaseline": false,
+      "brier": 0.213988,
+      "marketBrier": 0.2138,
+      "logLoss": 0.615295,
+      "marketLogLoss": 0.61487,
+      "brierDiffCi95": [
+        -0.00014,
+        0.000553
+      ],
+      "altBrierDiffCi95": [
+        -0.000299,
+        0.000555
+      ],
+      "generatedAtBJ": "2026-12-22 11:36:47",
+      "ageDays": 8.7,
+      "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl"
+    },
+    {
+      "file": "model/football_residual_ah_v2.json",
+      "exists": true,
+      "target": "ah",
+      "nEval": 8842,
+      "nEvalAlt": 8842,
+      "verified": false,
+      "oosBeatsBaseline": false,
+      "brier": 0.24957,
+      "marketBrier": 0.249552,
+      "logLoss": 0.692412,
+      "marketLogLoss": 0.692381,
+      "brierDiffCi95": [
+        -0.000164,
+        0.000224
+      ],
+      "altBrierDiffCi95": [
+        -0.000234,
+        0.000328
+      ],
+      "generatedAtBJ": "2026-12-22 11:36:43",
+      "ageDays": 8.7,
+      "dataset": "data/experiment_survival_100/dataset/training_wide.jsonl"
+    },
+    {
+      "file": "model/basketball_verified.json",
+      "exists": false
+    }
+  ],
+  "nba": {
+    "trainingSets": [
+      {
+        "file": "oddslab-auto\\data\\nba_wide.jsonl",
+        "rows": 1675
+      }
+    ],
+    "historyDays": 8,
+    "ready": true
+  }
+}

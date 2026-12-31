@@ -1,0 +1,393 @@
+{
+  "source": "espn-public-api",
+  "sport": "nba",
+  "league": "nba",
+  "fetchedAtUtc": "2026-12-31T10:45:03.849424+00:00",
+  "count": 6,
+  "events": [
+    {
+      "eventId": "401910220",
+      "name": "New Orleans Pelicans at Detroit Pistons",
+      "kickoffUtc": "2026-12-31T00:00Z",
+      "status": "STATUS_FINAL",
+      "home": "Detroit Pistons",
+      "away": "New Orleans Pelicans",
+      "homeScore": "115",
+      "awayScore": "97",
+      "injuries": [
+        {
+          "team": "Detroit Pistons",
+          "count": 4,
+          "players": [
+            {
+              "name": "Ugonna Onyenso",
+              "position": "C",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "John Collins",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Taurean Prince",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Cade Cunningham",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "New Orleans Pelicans",
+          "count": 2,
+          "players": [
+            {
+              "name": "Michael Porter Jr.",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Saddiq Bey",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910221",
+      "name": "Washington Wizards at Toronto Raptors",
+      "kickoffUtc": "2026-12-31T00:30Z",
+      "status": "STATUS_FINAL",
+      "home": "Toronto Raptors",
+      "away": "Washington Wizards",
+      "homeScore": "113",
+      "awayScore": "100",
+      "injuries": [
+        {
+          "team": "Toronto Raptors",
+          "count": 4,
+          "players": [
+            {
+              "name": "Immanuel Quickley",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Scottie Barnes",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Trayce Jackson-Davis",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Kawhi Leonard",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Washington Wizards",
+          "count": 5,
+          "players": [
+            {
+              "name": "Will Riley",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Draymond Green",
+              "position": "PF",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Kyshawn George",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Felix Okpara",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Kristaps Porzingis",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910222",
+      "name": "Boston Celtics at Chicago Bulls",
+      "kickoffUtc": "2026-12-31T01:00Z",
+      "status": "STATUS_FINAL",
+      "home": "Chicago Bulls",
+      "away": "Boston Celtics",
+      "homeScore": "100",
+      "awayScore": "115",
+      "injuries": [
+        {
+          "team": "Chicago Bulls",
+          "count": 1,
+          "players": [
+            {
+              "name": "Jalen Smith",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Boston Celtics",
+          "count": 1,
+          "players": [
+            {
+              "name": "Devin Carter",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910223",
+      "name": "Philadelphia 76ers at Phoenix Suns",
+      "kickoffUtc": "2026-12-31T02:00Z",
+      "status": "STATUS_FINAL",
+      "home": "Phoenix Suns",
+      "away": "Philadelphia 76ers",
+      "homeScore": "123",
+      "awayScore": "117",
+      "injuries": [
+        {
+          "team": "Phoenix Suns",
+          "count": 3,
+          "players": [
+            {
+              "name": "Koa Peat",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Dillon Brooks",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Mark Williams",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Philadelphia 76ers",
+          "count": 4,
+          "players": [
+            {
+              "name": "VJ Edgecombe",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "LeBron James",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Joel Embiid",
+              "position": "C",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Ariel Hukporti",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910224",
+      "name": "New York Knicks at Utah Jazz",
+      "kickoffUtc": "2026-12-31T02:00Z",
+      "status": "STATUS_FINAL",
+      "home": "Utah Jazz",
+      "away": "New York Knicks",
+      "homeScore": "111",
+      "awayScore": "115",
+      "injuries": [
+        {
+          "team": "Utah Jazz",
+          "count": 4,
+          "players": [
+            {
+              "name": "Jaxson Hayes",
+              "position": "C",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Jusuf Nurkic",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Josh Green",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Darryn Peterson",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "New York Knicks",
+          "count": 3,
+          "players": [
+            {
+              "name": "Miles McBride",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Mohamed Diawara",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Tyler Nickel",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910225",
+      "name": "Houston Rockets at Golden State Warriors",
+      "kickoffUtc": "2026-12-31T03:00Z",
+      "status": "STATUS_FINAL",
+      "home": "Golden State Warriors",
+      "away": "Houston Rockets",
+      "homeScore": "106",
+      "awayScore": "105",
+      "injuries": [
+        {
+          "team": "Golden State Warriors",
+          "count": 5,
+          "players": [
+            {
+              "name": "Gary Payton II",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Anthony Davis",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Stephen Curry",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Brandin Podziemski",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "De'Anthony Melton",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Houston Rockets",
+          "count": 4,
+          "players": [
+            {
+              "name": "Fred VanVleet",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Tari Eason",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Kevin Durant",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Julian Phillips",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

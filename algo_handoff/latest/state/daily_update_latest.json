@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-30T21:00:01.237Z",
+  "atBJ": "2026-12-31 05:00:01",
+  "dryRun": false,
+  "before": "f12cf7ca98458ba7a001bc8438fc21cfbc9d5dd4",
+  "after": null,
+  "update": {
+    "ok": false,
+    "reason": "fetch origin main 连续 3 次失败"
+  },
+  "tests": [],
+  "compat": null,
+  "pause": null
+}

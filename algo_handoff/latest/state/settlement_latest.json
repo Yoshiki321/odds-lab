@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-31T16:40:01.458Z",
+  "atBJ": "2027-01-01 00:40:01",
+  "login": {
+    "ok": true,
+    "rawOk": true,
+    "ageMin": 1,
+    "at": "2027-01-01 00:39:04"
+  },
+  "local": {
+    "ledger": {
+      "rows": 45,
+      "settled": 44,
+      "open": 1,
+      "openRisk": 5,
+      "unknownReceipts": 0,
+      "duplicates": 0,
+      "openOlderThan7d": 0,
+      "lastBalanceSnapshot": 132.75
+    },
+    "paper": {
+      "rows": 0,
+      "open": 0,
+      "settled": 0,
+      "pnl": 0,
+      "duplicates": 0
+    },
+    "problems": [],
+    "warnings": []
+  },
+  "results": [
+    {
+      "step": "fetch_football_results",
+      "day": "2026-12-31",
+      "ok": true,
+      "out": "赛果 2026-12-31 2027-01-01~2027-01-02 已开奖 0 场"
+    }
+  ],
+  "recon": {
+    "skipped": "距上次对账不足 1 小时"
+  },
+  "alert": null,
+  "alertActive": false
+}

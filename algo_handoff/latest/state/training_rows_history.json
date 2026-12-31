@@ -1,0 +1,62 @@
+[
+  {
+    "date": "2026-12-22",
+    "rows": 9804,
+    "at": "2026-12-22T15:15:04.976Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-23",
+    "rows": 9804,
+    "at": "2026-12-23T15:15:04.932Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-24",
+    "rows": 9804,
+    "at": "2026-12-24T15:15:04.963Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-25",
+    "rows": 9804,
+    "at": "2026-12-25T15:15:06.025Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-26",
+    "rows": 9804,
+    "at": "2026-12-26T15:15:05.034Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-27",
+    "rows": 9804,
+    "at": "2026-12-27T15:15:05.001Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-28",
+    "rows": 9806,
+    "at": "2026-12-28T15:15:05.229Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-29",
+    "rows": 9806,
+    "at": "2026-12-29T15:15:05.044Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2026-12-30",
+    "rows": 9806,
+    "at": "2026-12-30T15:15:05.024Z",
+    "source": "football_data_multi.jsonl"
+  },
+  {
+    "date": "2027-01-01",
+    "rows": 9806,
+    "at": "2026-12-31T16:43:23.838Z",
+    "source": "football_data_multi.jsonl"
+  }
+]
