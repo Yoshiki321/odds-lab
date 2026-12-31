@@ -1,0 +1,47 @@
+{
+  "at": "2026-12-28T02:27:28.982Z",
+  "atBJ": "2026-12-28 10:27:28",
+  "total": 18947,
+  "trainN": 11368,
+  "testN": 7579,
+  "targets": {
+    "1x2": {
+      "testN": 3931,
+      "brier": {
+        "open": 0.214842,
+        "close": 0.213884,
+        "softOpen": 0.214845,
+        "ciCloseMinusOpen": [
+          -0.001847,
+          0.000001
+        ],
+        "ciCloseMinusSoftOpen": [
+          -0.001878,
+          -0.000047
+        ],
+        "closeBeatsOpen": false
+      },
+      "bestTrainRule": null,
+      "oosBiasRule": null
+    },
+    "ah": {
+      "testN": 3648,
+      "brier": {
+        "open": 0.249578,
+        "close": 0.250591,
+        "softOpen": 0.249493,
+        "ciCloseMinusOpen": [
+          0,
+          0.002035
+        ],
+        "ciCloseMinusSoftOpen": [
+          0.00011,
+          0.002077
+        ],
+        "closeBeatsOpen": false
+      },
+      "bestTrainRule": null,
+      "oosBiasRule": null
+    }
+  }
+}

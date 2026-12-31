@@ -1,0 +1,41 @@
+{
+  "model": "football_residual_v1",
+  "target": "home",
+  "featureVersion": "football-residual-v3",
+  "effectiveStake": 9744.0,
+  "invalidLines": 0,
+  "nEvalAlt": 9744,
+  "generatedAt": 1798095155822,
+  "generatedAtIso": "2026-12-24T06:52:35.822622+00:00",
+  "nEval": 9744,
+  "minRequiredSamples": 300,
+  "modelBrier": 0.213981,
+  "baselineBrier": 0.213805,
+  "brierDiff": 0.000176,
+  "brierDiffCi95": [
+    -0.000139,
+    0.000521
+  ],
+  "altBaselineBrier": 0.213884,
+  "altBrierDiff": 9.7e-05,
+  "altBrierDiffCi95": [
+    -0.000288,
+    0.000518
+  ],
+  "modelLogLoss": 0.615357,
+  "baselineLogLoss": 0.614955,
+  "meanClv": -0.057689,
+  "temperature": 1.0,
+  "oosBeatsBaseline": false,
+  "verified": false,
+  "weights": {
+    "w_mkt": 1.021100598855,
+    "w_stat_diff": -0.024769135752,
+    "w_delta_logit": 0.006044688375,
+    "w_fatigue": -0.051424518056,
+    "w_sot_diff": 0.007689773393,
+    "bias": -0.026215435428
+  },
+  "dataset": "C:\\zs\\oddslab-auto\\data\\training_wide.jsonl",
+  "totalLoaded": 9804
+}

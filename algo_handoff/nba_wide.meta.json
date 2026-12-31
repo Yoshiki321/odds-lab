@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-24",
+  "source": "ESPN public NBA API (scoreboard + core odds), cached under C:/zs/oddslab-auto/data/nba_cache",
+  "rangeUsEastern": ["2025-10-01", "2026-12-23"],
+  "rows": 1675,
+  "dates": ["2025-10-21", "2026-12-23"],
+  "bySeason": {"2026": 1224, "2027": 451},
+  "providers": {"Draft Kings": 1425, "ESPN BET": 250},
+  "filters": ["regular-season only", "completed games only", "exclude neutralSite", "require valid two-way home spread and odds"],
+  "skipped": {"notRegular": 229, "notCompleted": 4, "neutral": 8, "badCompetitors": 0, "noOdds": 5, "implausibleLine": 0},
+  "fields": {
+    "spread_line": "home team closing spread (negative = home favorite)",
+    "open_line": "home team opening spread when available",
+    "delta_line": "spread_line - open_line",
+    "odds_spread": "[home, away] decimal odds; closing odds used when available (1666 rows), otherwise current spread odds (9 rows)",
+    "b2b_diff": "away back-to-back indicator (+1) minus home back-to-back indicator (-1), computed on US Eastern local dates",
+    "injury_diff": "0.0 for all rows; historical pregame injury quantification unavailable from the public endpoint"
+  },
+  "knownLimitations": [
+    "injury_diff is all zeros",
+    "odds providers are DraftKings/ESPN BET, not the execution bookmaker",
+    "closing lines/odds are assumed available before tip-off for retrospective evaluation"
+  ],
+  "modelExperiment": {
+    "output": "C:/zs/oddslab-auto/models/exp-20261224-nba/basketball_verified.json",
+    "nEval": 1607,
+    "modelBrier": 0.250897,
+    "baselineBrier": 0.249705,
+    "brierDiff": 0.001192,
+    "brierDiffCi95": [-0.000001, 0.002479],
+    "verified": false,
+    "productionModelOverwritten": false
+  }
+}

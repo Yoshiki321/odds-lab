@@ -1,0 +1,283 @@
+{
+  "at": "2026-12-28T02:25:26.834Z",
+  "atBJ": "2026-12-28 10:25:26",
+  "source": "snapshots/_state.json (mainOk T-30 vs closingOk T-2m) + tools/weekly_audit.cjs 同口径 CLV",
+  "totalOffers": 17998,
+  "dateRange": [
+    "2026-12-17",
+    "2026-12-28"
+  ],
+  "byMarket": {
+    "1x2": {
+      "n": 7716,
+      "dates": 12,
+      "clvMean": -0.14338093403317778,
+      "discMean": 4.541396347165825e-19,
+      "posRate": 0.034992223950233284
+    },
+    "ah": {
+      "n": 5142,
+      "dates": 12,
+      "clvMean": -0.04973901552806421,
+      "discMean": 9.122310927734901e-18,
+      "posRate": 0.12913263321664722
+    },
+    "ou": {
+      "n": 5140,
+      "dates": 12,
+      "clvMean": -0.05193088338824811,
+      "discMean": 9.363456832198548e-18,
+      "posRate": 0.07704280155642024
+    }
+  },
+  "highDiscSplits": [
+    {
+      "splitRatio": 0.6,
+      "trainN": 10798,
+      "testN": 7200,
+      "results": [
+        {
+          "market": "ah",
+          "threshold": 0.005,
+          "trainN": 985,
+          "trainMean": -0.060075320195833094,
+          "testN": 687,
+          "testPosRate": 0.11790393013100436,
+          "testAllN": 2056,
+          "bootstrap": {
+            "mean": -0.06433121581016336,
+            "baselineMean": -0.05156765169274507,
+            "ci95": [
+              -0.07332924984434501,
+              -0.057708319596292135
+            ],
+            "excessCi95": [
+              -0.01866991617121158,
+              -0.008258957850465341
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 1,
+            "dates": 8
+          },
+          "pass": false
+        },
+        {
+          "market": "ou",
+          "threshold": 0.005,
+          "trainN": 333,
+          "trainMean": -0.05470577015031887,
+          "testN": 185,
+          "testPosRate": 0.07567567567567568,
+          "testAllN": 2057,
+          "bootstrap": {
+            "mean": -0.05756952555974995,
+            "baselineMean": -0.05320686900510807,
+            "ci95": [
+              -0.0623823828098558,
+              -0.05152845567387367
+            ],
+            "excessCi95": [
+              -0.010500628120047213,
+              0.0034043000795228318
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0.872,
+            "dates": 8
+          },
+          "pass": false
+        },
+        {
+          "market": "1x2",
+          "threshold": 0.045,
+          "trainN": 92,
+          "trainMean": -0.024695467391304345,
+          "testN": 75,
+          "testPosRate": 0.18666666666666668,
+          "testAllN": 3087,
+          "bootstrap": {
+            "mean": -0.02470846666666667,
+            "baselineMean": -0.14602640945902198,
+            "ci95": [
+              -0.03433094339622643,
+              -0.01871568235294118
+            ],
+            "excessCi95": [
+              0.100254020659261,
+              0.14161377647011936
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0,
+            "dates": 8
+          },
+          "pass": false
+        }
+      ]
+    },
+    {
+      "splitRatio": 0.7,
+      "trainN": 12598,
+      "testN": 5400,
+      "results": [
+        {
+          "market": "ah",
+          "threshold": 0.005,
+          "trainN": 1170,
+          "trainMean": -0.061121541520384556,
+          "testN": 502,
+          "testPosRate": 0.099601593625498,
+          "testAllN": 1542,
+          "bootstrap": {
+            "mean": -0.06346121927415915,
+            "baselineMean": -0.05171613656148896,
+            "ci95": [
+              -0.07172323062483989,
+              -0.05730134995058688
+            ],
+            "excessCi95": [
+              -0.015874752982001965,
+              -0.008311517323990776
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 1,
+            "dates": 6
+          },
+          "pass": false
+        },
+        {
+          "market": "ou",
+          "threshold": 0.005,
+          "trainN": 381,
+          "trainMean": -0.05451356521056764,
+          "testN": 137,
+          "testPosRate": 0.08759124087591241,
+          "testAllN": 1542,
+          "bootstrap": {
+            "mean": -0.05910741126557405,
+            "baselineMean": -0.05315415056091337,
+            "ci95": [
+              -0.06482118327838139,
+              -0.050592990929952654
+            ],
+            "excessCi95": [
+              -0.013019844166129689,
+              0.004887611236068866
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0.888,
+            "dates": 6
+          },
+          "pass": false
+        },
+        {
+          "market": "1x2",
+          "threshold": 0.055,
+          "trainN": 61,
+          "trainMean": -0.020210393442622942,
+          "testN": 26,
+          "testPosRate": 0.2692307692307692,
+          "testAllN": 2316,
+          "bootstrap": {
+            "mean": -0.014090884615384614,
+            "baselineMean": -0.14290012694300555,
+            "ci95": [
+              -0.02865854545454545,
+              -0.007506730769230771
+            ],
+            "excessCi95": [
+              0.10283969928088887,
+              0.15117315368126763
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0,
+            "dates": 6
+          },
+          "pass": false
+        }
+      ]
+    }
+  ],
+  "lowDiscSplits": [
+    {
+      "splitRatio": 0.6,
+      "trainN": 10798,
+      "testN": 7200,
+      "results": [
+        {
+          "market": "ah",
+          "threshold": -0.08,
+          "trainN": 3045,
+          "trainMean": -0.049454208307305465,
+          "testN": 2028,
+          "testPosRate": 0.128698224852071,
+          "testAllN": 2056,
+          "bootstrap": {
+            "mean": -0.05279317423227106,
+            "baselineMean": -0.05156765169274507,
+            "ci95": [
+              -0.0568375209630672,
+              -0.049453605600653205
+            ],
+            "excessCi95": [
+              -0.0028365201109527283,
+              -0.0002351695068695675
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0.998,
+            "dates": 8
+          },
+          "pass": false
+        },
+        {
+          "market": "ou",
+          "threshold": -0.005,
+          "trainN": 2750,
+          "trainMean": -0.0504676870746776,
+          "testN": 1872,
+          "testPosRate": 0.09561965811965811,
+          "testAllN": 2057,
+          "bootstrap": {
+            "mean": -0.05263932693233155,
+            "baselineMean": -0.05320686900510807,
+            "ci95": [
+              -0.05597759684113591,
+              -0.05022758248224201
+            ],
+            "excessCi95": [
+              0.00008934844766846778,
+              0.0013207016013806055
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0.006,
+            "dates": 8
+          },
+          "pass": false
+        },
+        {
+          "market": "1x2",
+          "threshold": -0.005,
+          "trainN": 2810,
+          "trainMean": -0.08700760854092542,
+          "testN": 1793,
+          "testPosRate": 0.05242610150585611,
+          "testAllN": 3087,
+          "bootstrap": {
+            "mean": -0.08800259732292227,
+            "baselineMean": -0.14602640945902198,
+            "ci95": [
+              -0.08971396831573113,
+              -0.08611820320466117
+            ],
+            "excessCi95": [
+              0.04533969965382388,
+              0.07475997395230656
+            ],
+            "pOneSided": 1,
+            "pExcessOneSided": 0,
+            "dates": 8
+          },
+          "pass": false
+        }
+      ]
+    }
+  ]
+}
