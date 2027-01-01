@@ -1,27 +1,27 @@
 {
-  "at": "2027-01-01T16:05:08.646Z",
-  "atBJ": "2027-01-02 00:05:08",
+  "at": "2027-01-01T22:05:05.709Z",
+  "atBJ": "2027-01-02 06:05:05",
   "actions": [
     {
       "step": "fetch_fixtures",
       "ok": true,
-      "ms": 4643,
+      "ms": 1830,
       "err": null
     },
     {
       "step": "scrape_odds",
       "ok": true,
-      "ms": 2533,
+      "ms": 2397,
       "err": null
     },
     {
       "step": "derive_today",
       "ok": true,
-      "count": 34,
+      "count": 32,
       "day": "2027-01-01"
     }
   ],
   "fixturesOk": true,
   "oddsOk": true,
-  "todayMatches": 34
+  "todayMatches": 32
 }
