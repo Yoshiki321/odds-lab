@@ -1,13 +1,13 @@
 {
-  "at": "2027-01-01T00:09:04.436Z",
-  "atBJ": "2027-01-01 08:09:04",
+  "at": "2027-01-01T00:39:04.360Z",
+  "atBJ": "2027-01-01 08:39:04",
   "events48h": 51,
   "dueStages": 2,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2524,
+      "ms": 2509,
       "stages": 2,
       "err": null
     }

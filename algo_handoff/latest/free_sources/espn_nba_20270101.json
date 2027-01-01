@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2026-12-31T23:24:06.554620+00:00",
+  "fetchedAtUtc": "2027-01-01T00:24:04.524249+00:00",
   "count": 9,
   "events": [
     {
@@ -279,11 +279,11 @@
       "eventId": "401910230",
       "name": "Denver Nuggets at Minnesota Timberwolves",
       "kickoffUtc": "2026-12-31T21:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Minnesota Timberwolves",
       "away": "Denver Nuggets",
-      "homeScore": "103",
-      "awayScore": "114",
+      "homeScore": "114",
+      "awayScore": "123",
       "injuries": [
         {
           "team": "Minnesota Timberwolves",
@@ -360,8 +360,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Sacramento Kings",
       "away": "Brooklyn Nets",
-      "homeScore": "15",
-      "awayScore": "16",
+      "homeScore": "52",
+      "awayScore": "68",
       "injuries": [
         {
           "team": "Sacramento Kings",
@@ -520,7 +520,7 @@
             {
               "name": "Tim Hardaway Jr.",
               "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             }
           ]
@@ -572,12 +572,6 @@
               "detail": ""
             },
             {
-              "name": "Jalen Brunson",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
               "name": "OG Anunoby",
               "position": "F",
               "status": "Out",
@@ -593,6 +587,12 @@
               "name": "Mohamed Diawara",
               "position": "F",
               "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Tyler Nickel",
+              "position": "F",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
