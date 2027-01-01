@@ -1,9 +1,23 @@
 {
-  "at": "2027-01-01T13:39:02.196Z",
-  "atBJ": "2027-01-01 21:39:02",
-  "events48h": 73,
-  "dueStages": 0,
-  "actions": [],
+  "at": "2027-01-01T14:09:08.723Z",
+  "atBJ": "2027-01-01 22:09:08",
+  "events48h": 80,
+  "dueStages": 21,
+  "actions": [
+    {
+      "action": "scrape_odds",
+      "ok": true,
+      "ms": 2614,
+      "stages": 21,
+      "err": null
+    },
+    {
+      "action": "fetch_nba_injury",
+      "ok": true,
+      "ms": 3667,
+      "err": null
+    }
+  ],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",
