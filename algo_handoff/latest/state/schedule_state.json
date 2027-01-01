@@ -1,8 +1,5 @@
 {
   "done": {
-    "football|本菲卡|里斯本|29976285|T-6h": 1798555500687,
-    "nba|费内巴切|帕纳辛纳|29976105|T-3h": 1798555500687,
-    "football|雷克斯|布莱克本|29976120|T-3h": 1798556401142,
     "football|卡萨皮亚|法马利康|29976165|T-3h": 1798559100626,
     "nba|维尔茨堡|耶拿|29976180|T-3h": 1798560001023,
     "football|赫尔城|利兹联|29976210|T-3h": 1798561801109,
@@ -557,11 +554,31 @@
     "football|watford|qpr|29980260|T-30m": 1798814342286,
     "football|westbrom|stoke|29980260|T-30m": 1798814342286,
     "football|wrexham|bolton|29980260|T-30m": 1798814342286,
-    "football|burnley|sheffieldunited|29980410|T-3h": 1798814342286
+    "football|burnley|sheffieldunited|29980410|T-3h": 1798814342286,
+    "football|伯明翰|朴次茅斯|29980260|T-10m": 1798815242144,
+    "football|沃特福德|女王巡游|29980260|T-10m": 1798815242144,
+    "football|西布罗姆|斯托克城|29980260|T-10m": 1798815242144,
+    "football|雷克斯|博尔顿|29980260|T-10m": 1798815242144,
+    "football|德比郡|布莱克本|29980260|T-10m": 1798815242144,
+    "football|birmingham|portsmouth|29980260|T-10m": 1798815242144,
+    "football|bristolcity|westham|29980260|T-10m": 1798815242144,
+    "football|derby|blackburn|29980260|T-10m": 1798815242144,
+    "football|middlesbrough|preston|29980260|T-10m": 1798815242144,
+    "football|norwich|lincoln|29980260|T-10m": 1798815242144,
+    "football|southampton|cardiff|29980260|T-10m": 1798815242144,
+    "football|swansea|charlton|29980260|T-10m": 1798815242144,
+    "football|watford|qpr|29980260|T-10m": 1798815242144,
+    "football|westbrom|stoke|29980260|T-10m": 1798815242144,
+    "football|wrexham|bolton|29980260|T-10m": 1798815242144,
+    "football|arsenal|ipswich|29981700|T-24h": 1798816142283,
+    "football|brentford|crystalpalace|29981700|T-24h": 1798816142283,
+    "football|liverpool|coventry|29981700|T-24h": 1798816142283,
+    "football|nott'mforest|fulham|29981700|T-24h": 1798816142283,
+    "football|sunderland|hull|29981700|T-24h": 1798816142283
   },
   "lastSharpAttempt": 1798809842080,
   "lastInjury": 1798812542348,
   "lastModelShadow": 1798813442127,
-  "updatedAt": 1798814342286,
+  "updatedAt": 1798816142283,
   "lastResidualFeatures": 1798809842080
 }
