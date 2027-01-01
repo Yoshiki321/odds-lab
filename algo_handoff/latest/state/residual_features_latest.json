@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-31T07:15:01.159Z",
-  "atBJ": "2026-12-31 15:15:01",
+  "at": "2027-01-01T01:24:04.979Z",
+  "atBJ": "2027-01-01 09:24:04",
   "task": "residual-features",
-  "now": 1798701301035,
+  "now": 1798766644681,
   "nowNote": "real-now",
   "dryRun": false,
   "eventsOut": null,

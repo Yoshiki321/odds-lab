@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T00:24:04.524249+00:00",
+  "fetchedAtUtc": "2027-01-01T01:24:04.311087+00:00",
   "count": 9,
   "events": [
     {
@@ -357,16 +357,22 @@
       "eventId": "401910231",
       "name": "Brooklyn Nets at Sacramento Kings",
       "kickoffUtc": "2026-12-31T23:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Sacramento Kings",
       "away": "Brooklyn Nets",
-      "homeScore": "52",
-      "awayScore": "68",
+      "homeScore": "105",
+      "awayScore": "129",
       "injuries": [
         {
           "team": "Sacramento Kings",
-          "count": 4,
+          "count": 5,
           "players": [
+            {
+              "name": "Domantas Sabonis",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
             {
               "name": "De'Andre Hunter",
               "position": "F",
@@ -411,38 +417,32 @@
       "eventId": "401910232",
       "name": "Los Angeles Lakers at New Orleans Pelicans",
       "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "New Orleans Pelicans",
       "away": "Los Angeles Lakers",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "10",
+      "awayScore": "24",
       "injuries": [
         {
           "team": "New Orleans Pelicans",
-          "count": 4,
+          "count": 3,
           "players": [
             {
               "name": "Herbert Jones",
               "position": "F",
-              "status": "Day-To-Day",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Michael Porter Jr.",
+              "position": "F",
+              "status": "Out",
               "detail": ""
             },
             {
               "name": "Zion Williamson",
               "position": "F",
               "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Saddiq Bey",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Michael Porter Jr.",
-              "position": "F",
-              "status": "Day-To-Day",
               "detail": ""
             }
           ]
@@ -471,11 +471,11 @@
       "eventId": "401910233",
       "name": "Miami Heat at Oklahoma City Thunder",
       "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Oklahoma City Thunder",
       "away": "Miami Heat",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "16",
+      "awayScore": "13",
       "injuries": [
         {
           "team": "Oklahoma City Thunder",
@@ -539,8 +539,14 @@
       "injuries": [
         {
           "team": "Phoenix Suns",
-          "count": 3,
+          "count": 4,
           "players": [
+            {
+              "name": "Dejounte Murray",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
             {
               "name": "Koa Peat",
               "position": "F",

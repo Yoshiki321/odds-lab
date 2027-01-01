@@ -1,8 +1,8 @@
 {
-  "at": "2027-01-01T00:54:04.514Z",
-  "atBJ": "2027-01-01 08:54:04",
-  "mode": "model",
-  "sport": "nba",
+  "at": "2027-01-01T01:24:04.493Z",
+  "atBJ": "2027-01-01 09:24:04",
+  "mode": "sharp",
+  "sport": "football",
   "signals": 0,
   "skipped": "登录状态未确认或过期",
   "quota": null,
