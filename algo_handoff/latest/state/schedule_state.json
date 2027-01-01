@@ -1,6 +1,5 @@
 {
   "done": {
-    "football|布里斯班|珀斯|29977000|T-24h": 1798533900681,
     "nba|特里尔|中部德国|29976090|T-6h": 1798543801055,
     "nba|费内巴切|帕纳辛纳|29976105|T-6h": 1798544700694,
     "football|雷克斯|布莱克本|29976120|T-6h": 1798545601005,
@@ -493,11 +492,27 @@
     "nba|塔斯马尼|珀斯|29979870|T-1h": 1798789141995,
     "football|西悉尼|麦克阿瑟|29979840|T-10m": 1798790041905,
     "nba|塔斯马尼|珀斯|29979870|T-30m": 1798790942015,
-    "nba|塔斯马尼|珀斯|29979870|T-10m": 1798791841906
+    "nba|塔斯马尼|珀斯|29979870|T-10m": 1798791841906,
+    "football|悉尼fc|布里斯班|29981320|T-24h": 1798793641908,
+    "football|伯明翰|朴次茅斯|29980260|T-6h": 1798794541927,
+    "football|沃特福德|女王巡游|29980260|T-6h": 1798794541927,
+    "football|西布罗姆|斯托克城|29980260|T-6h": 1798794541927,
+    "football|雷克斯|博尔顿|29980260|T-6h": 1798794541927,
+    "football|德比郡|布莱克本|29980260|T-6h": 1798794541927,
+    "football|birmingham|portsmouth|29980260|T-6h": 1798794541927,
+    "football|bristolcity|westham|29980260|T-6h": 1798794541927,
+    "football|derby|blackburn|29980260|T-6h": 1798794541927,
+    "football|middlesbrough|preston|29980260|T-6h": 1798794541927,
+    "football|norwich|lincoln|29980260|T-6h": 1798794541927,
+    "football|southampton|cardiff|29980260|T-6h": 1798794541927,
+    "football|swansea|charlton|29980260|T-6h": 1798794541927,
+    "football|watford|qpr|29980260|T-6h": 1798794541927,
+    "football|westbrom|stoke|29980260|T-6h": 1798794541927,
+    "football|wrexham|bolton|29980260|T-6h": 1798794541927
   },
   "lastSharpAttempt": 1798788241941,
   "lastInjury": 1798766641728,
   "lastModelShadow": 1798790942015,
-  "updatedAt": 1798792742198,
+  "updatedAt": 1798794541927,
   "lastResidualFeatures": 1798788241941
 }
