@@ -1,31 +1,9 @@
 {
-  "at": "2027-01-01T17:39:06.112Z",
-  "atBJ": "2027-01-02 01:39:06",
+  "at": "2027-01-01T18:09:01.317Z",
+  "atBJ": "2027-01-02 02:09:01",
   "events48h": 80,
-  "dueStages": 4,
-  "actions": [
-    {
-      "action": "scrape_odds",
-      "ok": true,
-      "ms": 2608,
-      "stages": 4,
-      "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 2072,
-      "err": null
-    },
-    {
-      "action": "shadow_model",
-      "sport": "football",
-      "ok": true,
-      "signals": 0,
-      "skipped": "登录状态未确认或过期",
-      "ms": 182
-    }
-  ],
+  "dueStages": 0,
+  "actions": [],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",
