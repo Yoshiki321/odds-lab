@@ -1,7 +1,7 @@
 {
-  "active": false,
-  "at": "2026-12-31T23:40:01.536Z",
-  "message": null,
+  "active": true,
+  "at": "2027-01-01T00:10:01.549Z",
+  "message": "登录状态未确认，跳过账户接口（本地账本检查已完成）",
   "localProblems": [],
   "carriedForward": false,
   "manualOrdersIgnored": null
