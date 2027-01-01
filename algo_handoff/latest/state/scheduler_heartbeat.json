@@ -1,33 +1,17 @@
 {
-  "at": "2027-01-01T08:13:44.896Z",
-  "atBJ": "2027-01-01 16:13:44",
-  "events48h": 71,
-  "dueStages": 1,
-  "actions": [
-    {
-      "action": "scrape_odds",
-      "ok": true,
-      "ms": 4075,
-      "stages": 1,
-      "err": null
-    },
-    {
-      "action": "shadow_model",
-      "sport": "football",
-      "ok": true,
-      "signals": 0,
-      "skipped": null,
-      "ms": 278781
-    }
-  ],
+  "at": "2027-01-01T08:39:02.278Z",
+  "atBJ": "2027-01-01 16:39:02",
+  "events48h": 70,
+  "dueStages": 0,
+  "actions": [],
   "nextEvent": {
-    "sport": "nba",
-    "source": "data/odds/_latest",
-    "mid": "2043835",
-    "league": "澳篮联",
-    "home": "塔斯马尼",
-    "away": "珀斯",
-    "kickoffMs": 1798792200000,
-    "key": "nba|塔斯马尼|珀斯|29979870"
+    "sport": "football",
+    "source": "data/today",
+    "mid": "2043827",
+    "league": "英冠",
+    "home": "米尔沃尔",
+    "away": "伍尔弗",
+    "kickoffMs": 1798806600000,
+    "key": "football|米尔沃尔|伍尔弗|29980110"
   }
 }
