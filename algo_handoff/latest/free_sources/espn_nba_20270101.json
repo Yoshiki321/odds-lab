@@ -2,18 +2,18 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T21:54:05.858300+00:00",
+  "fetchedAtUtc": "2027-01-01T23:00:03.907177+00:00",
   "count": 6,
   "events": [
     {
       "eventId": "401910235",
       "name": "San Antonio Spurs at Washington Wizards",
       "kickoffUtc": "2027-01-01T22:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Washington Wizards",
       "away": "San Antonio Spurs",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "49",
+      "awayScore": "59",
       "injuries": [
         {
           "team": "Washington Wizards",
@@ -179,17 +179,11 @@
       "injuries": [
         {
           "team": "Toronto Raptors",
-          "count": 5,
+          "count": 4,
           "players": [
             {
               "name": "Jakob Poeltl",
               "position": "C",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Immanuel Quickley",
-              "position": "G",
               "status": "Day-To-Day",
               "detail": ""
             },
