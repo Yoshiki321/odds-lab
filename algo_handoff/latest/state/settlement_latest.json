@@ -1,11 +1,11 @@
 {
-  "at": "2027-01-01T12:40:01.737Z",
-  "atBJ": "2027-01-01 20:40:01",
+  "at": "2027-01-01T13:10:01.756Z",
+  "atBJ": "2027-01-01 21:10:01",
   "login": {
     "ok": true,
     "rawOk": true,
     "ageMin": 1,
-    "at": "2027-01-01 20:39:04"
+    "at": "2027-01-01 21:09:03"
   },
   "local": {
     "ledger": {
@@ -37,8 +37,27 @@
     }
   ],
   "recon": {
-    "skipped": "距上次对账不足 1 小时"
+    "ok": true,
+    "balance": 127.75,
+    "unsettledCount": null,
+    "ordersFromApi": 29,
+    "settled": {
+      "win": 13,
+      "halfWin": 0,
+      "lose": 14,
+      "pending": 0,
+      "other": 2
+    },
+    "netPnlFromOrders": -295,
+    "checkedAt": "2027-01-01T13:10:05.426Z"
   },
   "alert": null,
+  "reconMismatches": [
+    "余额 127.75 与账本快照 132.75 不一致"
+  ],
+  "manualOrdersIgnored": {
+    "reason": "用户确认平台账户里的人工订单均为其本人操作，不调查、不补写、不纳入自动化账本，也不视为自动化异常。",
+    "since": "2026-12-24T13:30:00+08:00"
+  },
   "alertActive": false
 }
