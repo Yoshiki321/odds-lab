@@ -1,9 +1,17 @@
 {
-  "at": "2027-01-01T15:39:02.270Z",
-  "atBJ": "2027-01-01 23:39:02",
+  "at": "2027-01-01T16:09:04.884Z",
+  "atBJ": "2027-01-02 00:09:04",
   "events48h": 69,
-  "dueStages": 0,
-  "actions": [],
+  "dueStages": 3,
+  "actions": [
+    {
+      "action": "scrape_odds",
+      "ok": true,
+      "ms": 2554,
+      "stages": 3,
+      "err": null
+    }
+  ],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",

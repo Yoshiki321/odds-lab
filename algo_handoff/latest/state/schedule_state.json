@@ -1,7 +1,5 @@
 {
   "done": {
-    "football|卡萨皮亚|法马利康|29976165|T-3h": 1798559100626,
-    "nba|维尔茨堡|耶拿|29976180|T-3h": 1798560001023,
     "football|赫尔城|利兹联|29976210|T-3h": 1798561801109,
     "football|hull|leeds|29976210|T-3h": 1798561801109,
     "football|tottenham|brighton|29976210|T-3h": 1798561801109,
@@ -577,11 +575,14 @@
     "football|sunderland|hull|29981700|T-24h": 1798816142283,
     "football|莱万特|巴伦西亚|29981715|T-24h": 1798817042172,
     "football|levante|valencia|29981715|T-24h": 1798817042172,
-    "football|girona|sabadell|29981715|T-24h": 1798817042172
+    "football|girona|sabadell|29981715|T-24h": 1798817042172,
+    "football|布雷斯特|马赛|29981760|T-24h": 1798819742309,
+    "football|brest|marseille|29981760|T-24h": 1798819742309,
+    "nba|奇才|马刺|29980680|T-6h": 1798819742309
   },
   "lastSharpAttempt": 1798809842080,
   "lastInjury": 1798817042172,
   "lastModelShadow": 1798817042172,
-  "updatedAt": 1798817942238,
+  "updatedAt": 1798819742309,
   "lastResidualFeatures": 1798809842080
 }

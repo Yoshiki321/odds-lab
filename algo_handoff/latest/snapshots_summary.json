@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T15:51:15.981Z",
+  "generatedAt": "2027-01-01T16:21:15.419Z",
   "source": "C:/zs/odds-lab/data/experiment_survival_100/snapshots/_state.json",
   "counts": {
     "seen": 3312,
@@ -16,7 +16,7 @@
     "clockOffsetMs": -318
   },
   "authError": {
-    "at": "2027-01-01 23:51:14",
+    "at": "2027-01-02 00:20:25",
     "code": "0401013",
     "msg": "赛程接口连续失败: 接口错误 code=0401013 msg=账户信息已过期,请重新登录"
   },

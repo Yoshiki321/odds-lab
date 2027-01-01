@@ -1,11 +1,11 @@
 {
-  "at": "2027-01-01T15:40:01.796Z",
-  "atBJ": "2027-01-01 23:40:01",
+  "at": "2027-01-01T16:10:01.803Z",
+  "atBJ": "2027-01-02 00:10:01",
   "login": {
     "ok": false,
     "rawOk": false,
     "ageMin": 1,
-    "at": "2027-01-01 23:39:03"
+    "at": "2027-01-02 00:09:03"
   },
   "local": {
     "ledger": {
@@ -31,5 +31,6 @@
   "results": [],
   "recon": null,
   "alert": "登录状态未确认，跳过账户接口（本地账本检查已完成）",
+  "alertCarriedForward": true,
   "alertActive": true
 }
