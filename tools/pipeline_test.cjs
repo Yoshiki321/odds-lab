@@ -821,4 +821,48 @@ test("最小注无法满足单笔与窗口比例上限时跳过，额度足够�
   assert.equal(c.length, 0);
 });
 
+// 40. Sharp scanner: response code classification & multi-sharp same-line consensus
+test("跨庄扫盘错误码区分(0401038限流/0401013失效)与多尖盘同线低水共识", () => {
+  const { parseMatchBaseResponse, extractSharpFromOddsApiEvent } = require("./ky_sharp_scan.cjs");
+  const rl = parseMatchBaseResponse(JSON.stringify({ code: "0401038", msg: "当前访问人数过多" }));
+  assert.equal(rl.ok, false);
+  assert.equal(rl.retryable, true);
+  assert.equal(rl.reason, "ky_rate_limited_0401038");
+
+  const exp = parseMatchBaseResponse(JSON.stringify({ code: "0401013", msg: "登录失效" }));
+  assert.equal(exp.ok, false);
+  assert.equal(exp.fatal, true);
+  assert.equal(exp.retryable, false);
+  assert.equal(exp.reason, "ky_session_expired_0401013");
+
+  const nowMs = Date.now();
+  const ev = extractSharpFromOddsApiEvent({
+    home_team: "Cleveland Cavaliers",
+    away_team: "LA Clippers",
+    commence_time: new Date(nowMs + 3 * 3600e3).toISOString(),
+    bookmakers: [
+      {
+        key: "pinnacle",
+        last_update: new Date(nowMs - 10_000).toISOString(),
+        markets: [{ key: "spreads", outcomes: [{ name: "Cleveland Cavaliers", point: -11.5, price: 1.95 }, { name: "LA Clippers", point: 11.5, price: 1.95 }] }],
+      },
+      {
+        key: "matchbook",
+        last_update: new Date(nowMs - 15_000).toISOString(),
+        markets: [{ key: "spreads", outcomes: [{ name: "Cleveland Cavaliers", point: -11.5, price: 1.99 }, { name: "LA Clippers", point: 11.5, price: 1.91 }] }],
+      },
+      {
+        key: "bet365",
+        last_update: new Date(nowMs - 15_000).toISOString(),
+        markets: [{ key: "spreads", outcomes: [{ name: "Cleveland Cavaliers", point: -11.5, price: 1.50 }, { name: "LA Clippers", point: 11.5, price: 2.50 }] }],
+      },
+    ],
+  }, "nba");
+  assert.ok(ev && ev.spread);
+  assert.equal(ev.spread.consensusBookCount, 2);
+  assert.deepEqual(ev.spread.consensusBooks, ["pinnacle", "matchbook"]);
+  assert.equal(ev.spread.book, "consensus(pinnacle+matchbook)");
+  assert.ok(ev.spread.fairProbs[0] > 0.485 && ev.spread.fairProbs[0] < 0.501, `unexpected consensus prob ${ev.spread.fairProbs[0]}`);
+});
+
 console.log(`\nPIPELINE TESTS PASSED (${passed}/${passed})`);

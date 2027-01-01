@@ -32,6 +32,9 @@ EPS = 1e-6
 HALF_LIFE_DAYS = 60.0
 NBA_SIGMA = 12.5
 MIN_VERIFY_SAMPLES = 300
+# 分层对角 L2 正则：[w_mkt, w_stat_diff, w_delta_line, w_b2b, w_injury, bias]
+# 强锚定市场先验与截距，防止 15.0 弱正则在收盘让分上过拟合噪声导致温度飙升
+DEFAULT_NBA_L2_VEC = [500.0, 400.0, 150.0, 200.0, 200.0, 500.0]
 
 
 def clip(p: float, lo: float = EPS, hi: float = 1.0 - EPS) -> float:
@@ -162,19 +165,26 @@ def _solve_linear_system(A, b):
     return [M[i][n] for i in range(n)]
 
 
-def fit_l2_logistic_irls(X, y, l2: float = 15.0, steps: int = 25):
+def fit_l2_logistic_irls(X, y, l2=None, steps: int = 25):
     if not X:
         return [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     dim = len(X[0])
     p_dim = dim + 1
+    if l2 is None:
+        l2_vec = DEFAULT_NBA_L2_VEC[:p_dim] if len(DEFAULT_NBA_L2_VEC) >= p_dim else (DEFAULT_NBA_L2_VEC + [300.0] * (p_dim - len(DEFAULT_NBA_L2_VEC)))
+    elif isinstance(l2, (list, tuple)):
+        l2_vec = [float(v) for v in l2[:p_dim]] + [300.0] * max(0, p_dim - len(l2))
+    else:
+        l2_vec = [float(l2)] * p_dim
+
     theta = [0.0] * p_dim
     theta[0] = 1.0
     prior = [0.0] * p_dim
     prior[0] = 1.0
 
     for _ in range(steps):
-        g = [l2 * (theta[j] - prior[j]) for j in range(p_dim)]
-        H = [[l2 if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
+        g = [l2_vec[j] * (theta[j] - prior[j]) for j in range(p_dim)]
+        H = [[l2_vec[i] if i == j else 0.0 for j in range(p_dim)] for i in range(p_dim)]
         for xi, yi in zip(X, y):
             xv = list(xi) + [1.0]
             z = sum(theta[j] * xv[j] for j in range(p_dim))
@@ -236,15 +246,29 @@ def block_bootstrap_ci(records_by_date, n_boot: int = 1000, seed: int = 42):
     return (round(diffs[int(0.025 * len(diffs))], 6), round(diffs[int(0.975 * len(diffs))], 6))
 
 
-def evaluate_walk_forward(samples: list[dict]) -> dict:
+def _nba_season_label(date_str: str) -> str:
+    try:
+        y, m = int(date_str[:4]), int(date_str[5:7])
+        return f"{y}-{str(y + 1)[-2:]}" if m >= 9 else f"{y - 1}-{str(y)[-2:]}"
+    except Exception:
+        return "unknown"
+
+
+def evaluate_walk_forward(samples: list[dict], l2=None, require_alt_baseline: bool = True) -> dict:
     ratings = TimeDecayedNbaRatings()
     X_hist, y_hist = [], []
     val_logits, val_y = [], []
     by_date = defaultdict(list)
+    by_date_alt = defaultdict(list)
+    by_season = defaultdict(lambda: [0.0, 0.0, 0])  # [m_brier_sum, b_brier_sum, n]
     m_brier = b_brier = m_ll = b_ll = 0.0
+    alt_m_brier = alt_b_brier = 0.0
     n_eval = 0
+    n_eval_alt = 0
+    non_zero_delta = non_zero_b2b = non_zero_injury = 0
     latest_params = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     latest_temp = 1.0
+    eff_l2 = DEFAULT_NBA_L2_VEC if l2 is None else l2
 
     grouped = defaultdict(list)
     for s in samples:
@@ -254,7 +278,7 @@ def evaluate_walk_forward(samples: list[dict]) -> dict:
         day_items = grouped[day]
         ready = len(X_hist) >= 60
         if ready:
-            latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=15.0)
+            latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=eff_l2)
             latest_temp = fit_temperature(val_logits, val_y)
 
         for s in day_items:
@@ -267,24 +291,43 @@ def evaluate_walk_forward(samples: list[dict]) -> dict:
             if not p_vec:
                 continue
             p_mkt = clip(p_vec[0])
+            p_alt = None
+            if s.get("odds_spread_soft"):
+                p_alt_vec = devig_power(s["odds_spread_soft"])
+                if p_alt_vec:
+                    p_alt = clip(p_alt_vec[0])
             p_stat = ratings.predict_cover_prob(s["day_num"], s["h_id"], s["a_id"], spread_line)
-            x = [
-                logit(p_mkt),
-                logit(p_stat) - logit(p_mkt),
-                float(s.get("delta_line", 0.0)),
-                float(s.get("b2b_diff", 0.0)),
-                float(s.get("injury_diff", 0.0)),
-            ]
+            dl = float(s.get("delta_line", 0.0))
+            b2b = float(s.get("b2b_diff", 0.0))
+            inj = float(s.get("injury_diff", 0.0))
+            if abs(dl) > 1e-12:
+                non_zero_delta += 1
+            if abs(b2b) > 1e-12:
+                non_zero_b2b += 1
+            if abs(inj) > 1e-12:
+                non_zero_injury += 1
+            x = [logit(p_mkt), logit(p_stat) - logit(p_mkt), dl, b2b, inj]
             y = 1.0 if diff > 0 else 0.0
 
             if ready:
                 raw_z = latest_params[-1] + sum(w * xi for w, xi in zip(latest_params[:-1], x))
                 p_mod = clip(sigmoid(raw_z / latest_temp))
-                m_brier += (p_mod - y) ** 2
-                b_brier += (p_mkt - y) ** 2
+                mb = (p_mod - y) ** 2
+                bb = (p_mkt - y) ** 2
+                m_brier += mb
+                b_brier += bb
                 m_ll -= y * math.log(p_mod) + (1.0 - y) * math.log(1.0 - p_mod)
                 b_ll -= y * math.log(p_mkt) + (1.0 - y) * math.log(1.0 - p_mkt)
                 by_date[day].append((p_mod, p_mkt, y))
+                season = _nba_season_label(day)
+                by_season[season][0] += mb
+                by_season[season][1] += bb
+                by_season[season][2] += 1
+                if p_alt is not None:
+                    alt_m_brier += mb
+                    alt_b_brier += (p_alt - y) ** 2
+                    by_date_alt[day].append((p_mod, p_alt, y))
+                    n_eval_alt += 1
                 val_logits.append(raw_z)
                 val_y.append(y)
                 n_eval += 1
@@ -296,14 +339,32 @@ def evaluate_walk_forward(samples: list[dict]) -> dict:
             ratings.add(s["day_num"], s["h_id"], s["a_id"], float(s["home_score"]) - float(s["away_score"]))
 
     if len(X_hist) >= 60:
-        latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=15.0)
+        latest_params = fit_l2_logistic_irls(X_hist, y_hist, l2=eff_l2)
         latest_temp = fit_temperature(val_logits, val_y)
     ci95 = block_bootstrap_ci(by_date) if n_eval > 0 else None
+    alt_ci95 = block_bootstrap_ci(by_date_alt) if n_eval_alt > 0 else None
     mean_m_brier = round(m_brier / n_eval, 6) if n_eval else None
     mean_b_brier = round(b_brier / n_eval, 6) if n_eval else None
+    mean_alt_brier = round(alt_b_brier / n_eval_alt, 6) if n_eval_alt else None
     mean_m_ll = round(m_ll / n_eval, 6) if n_eval else None
     mean_b_ll = round(b_ll / n_eval, 6) if n_eval else None
-    beats = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
+
+    # 与足球对齐的双基线防作弊门禁：require_alt_baseline=True 或存在次基线时，必须同时跑赢主/次双基线
+    beats_primary = bool(n_eval >= MIN_VERIFY_SAMPLES and ci95 is not None and ci95[1] < 0.0)
+    beats_alt = bool(n_eval_alt >= MIN_VERIFY_SAMPLES and alt_ci95 is not None and alt_ci95[1] < 0.0)
+    dual_required = bool(require_alt_baseline or n_eval_alt > 0)
+    beats = bool(beats_primary and beats_alt) if dual_required else beats_primary
+
+    total_used = len(X_hist)
+    season_breakdown = {
+        k: {
+            "nEval": v[2],
+            "modelBrier": round(v[0] / v[2], 6),
+            "baselineBrier": round(v[1] / v[2], 6),
+            "brierDiff": round((v[0] - v[1]) / v[2], 6),
+        }
+        for k, v in sorted(by_season.items()) if v[2] > 0
+    }
 
     return {
         "model": "nba_residual_spread_v1",
@@ -313,16 +374,30 @@ def evaluate_walk_forward(samples: list[dict]) -> dict:
         "generatedAt": int(time.time() * 1000),
         "generatedAtIso": datetime.now(timezone.utc).isoformat(),
         "nEval": n_eval,
+        "nEvalAlt": n_eval_alt,
+        "dualBaselineRequired": dual_required,
         "minRequiredSamples": MIN_VERIFY_SAMPLES,
         "modelBrier": mean_m_brier,
         "baselineBrier": mean_b_brier,
         "brierDiff": round(mean_m_brier - mean_b_brier, 6) if n_eval else None,
         "brierDiffCi95": ci95,
+        "altBaselineBrier": mean_alt_brier,
+        "altBrierDiff": round((alt_m_brier - alt_b_brier) / n_eval_alt, 6) if n_eval_alt else None,
+        "altBrierDiffCi95": alt_ci95,
         "modelLogLoss": mean_m_ll,
         "baselineLogLoss": mean_b_ll,
         "temperature": round(latest_temp, 3),
+        "l2Vec": eff_l2 if isinstance(eff_l2, list) else [float(eff_l2)] * 6,
         "oosBeatsBaseline": beats,
-        "verified": beats,  # Fail-Closed：仅 n>=300 且 95%CI 上界 < 0 才置 True
+        "verified": beats,  # Fail-Closed：双基线模式下须主/次均 n>=300 且 95%CI 上界 < 0 才置 True
+        "featureCoverage": {
+            "totalUsed": total_used,
+            "nonZeroDeltaLine": non_zero_delta,
+            "nonZeroB2b": non_zero_b2b,
+            "nonZeroInjury": non_zero_injury,
+            "zeroInjuryRatio": round(1.0 - non_zero_injury / total_used, 4) if total_used else 1.0,
+        },
+        "seasonBreakdown": season_breakdown,
         "weights": {
             "w_mkt": round(latest_params[0], 12),
             "w_stat_diff": round(latest_params[1], 12),
