@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T18:39:06.419409+00:00",
+  "fetchedAtUtc": "2027-01-01T19:39:06.368504+00:00",
   "count": 6,
   "events": [
     {
@@ -434,21 +434,21 @@
           "count": 3,
           "players": [
             {
-              "name": "Mitchell Robinson",
-              "position": "C",
-              "status": "Day-To-Day",
+              "name": "Devin Carter",
+              "position": "G",
+              "status": "Out",
               "detail": ""
             },
             {
-              "name": "Devin Carter",
-              "position": "G",
-              "status": "Day-To-Day",
+              "name": "Mitchell Robinson",
+              "position": "C",
+              "status": "Out",
               "detail": ""
             },
             {
               "name": "Jayson Tatum",
               "position": "F",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             }
           ]
