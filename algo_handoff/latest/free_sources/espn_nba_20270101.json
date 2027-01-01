@@ -2,39 +2,51 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T15:24:10.335274+00:00",
-  "count": 9,
+  "fetchedAtUtc": "2027-01-01T16:24:07.015947+00:00",
+  "count": 6,
   "events": [
     {
-      "eventId": "401910226",
-      "name": "San Antonio Spurs at Charlotte Hornets",
-      "kickoffUtc": "2026-12-31T18:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Charlotte Hornets",
+      "eventId": "401910235",
+      "name": "San Antonio Spurs at Washington Wizards",
+      "kickoffUtc": "2027-01-01T22:00Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Washington Wizards",
       "away": "San Antonio Spurs",
-      "homeScore": "93",
-      "awayScore": "115",
+      "homeScore": "0",
+      "awayScore": "0",
       "injuries": [
         {
-          "team": "Charlotte Hornets",
-          "count": 3,
+          "team": "Washington Wizards",
+          "count": 5,
           "players": [
             {
-              "name": "Grant Williams",
+              "name": "Draymond Green",
+              "position": "PF",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Tristan Vukcevic",
               "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Kristaps Porzingis",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Will Riley",
+              "position": "G",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Kon Knueppel",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Coby White",
-              "position": "G",
-              "status": "Out",
+              "name": "Alex Sarr",
+              "position": "C",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
@@ -72,165 +84,39 @@
       ]
     },
     {
-      "eventId": "401910227",
-      "name": "Milwaukee Bucks at Atlanta Hawks",
-      "kickoffUtc": "2026-12-31T20:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Atlanta Hawks",
-      "away": "Milwaukee Bucks",
-      "homeScore": "128",
-      "awayScore": "111",
+      "eventId": "401910236",
+      "name": "Orlando Magic at Detroit Pistons",
+      "kickoffUtc": "2027-01-02T00:30Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Detroit Pistons",
+      "away": "Orlando Magic",
+      "homeScore": "0",
+      "awayScore": "0",
       "injuries": [
         {
-          "team": "Atlanta Hawks",
-          "count": 5,
-          "players": [
-            {
-              "name": "Jock Landale",
-              "position": "C",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Mouhamed Gueye",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Aaron Wiggins",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Jalen Johnson",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Asa Newell",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        },
-        {
-          "team": "Milwaukee Bucks",
+          "team": "Detroit Pistons",
           "count": 4,
           "players": [
             {
-              "name": "Ryan Rollins",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Kyle Kuzma",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Jaime Jaquez Jr.",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Myles Turner",
+              "name": "Ugonna Onyenso",
               "position": "C",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "eventId": "401910228",
-      "name": "LA Clippers at Cleveland Cavaliers",
-      "kickoffUtc": "2026-12-31T20:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Cleveland Cavaliers",
-      "away": "LA Clippers",
-      "homeScore": "135",
-      "awayScore": "123",
-      "injuries": [
-        {
-          "team": "Cleveland Cavaliers",
-          "count": 2,
-          "players": [
-            {
-              "name": "Jaylon Tyson",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Nae'Qwan Tomlin",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        },
-        {
-          "team": "LA Clippers",
-          "count": 3,
-          "players": [
-            {
-              "name": "Baba Miller",
-              "position": "F",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Bradley Beal",
-              "position": "G",
+              "name": "John Collins",
+              "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Jordan Miller",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "eventId": "401910229",
-      "name": "Orlando Magic at Indiana Pacers",
-      "kickoffUtc": "2026-12-31T20:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Indiana Pacers",
-      "away": "Orlando Magic",
-      "homeScore": "110",
-      "awayScore": "135",
-      "injuries": [
-        {
-          "team": "Indiana Pacers",
-          "count": 3,
-          "players": [
-            {
-              "name": "Quenton Jackson",
-              "position": "G",
+              "name": "Taurean Prince",
+              "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Tyrese Haliburton",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Ben Sheppard",
+              "name": "Cade Cunningham",
               "position": "G",
               "status": "Out",
               "detail": ""
@@ -276,185 +162,71 @@
       ]
     },
     {
-      "eventId": "401910230",
-      "name": "Denver Nuggets at Minnesota Timberwolves",
-      "kickoffUtc": "2026-12-31T21:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Minnesota Timberwolves",
-      "away": "Denver Nuggets",
-      "homeScore": "114",
-      "awayScore": "123",
+      "eventId": "401910237",
+      "name": "LA Clippers at Toronto Raptors",
+      "kickoffUtc": "2027-01-02T00:30Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Toronto Raptors",
+      "away": "LA Clippers",
+      "homeScore": "0",
+      "awayScore": "0",
       "injuries": [
         {
-          "team": "Minnesota Timberwolves",
+          "team": "Toronto Raptors",
           "count": 5,
           "players": [
             {
-              "name": "Jaylen Clark",
-              "position": "G",
-              "status": "Out",
+              "name": "Jakob Poeltl",
+              "position": "C",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Bones Hyland",
+              "name": "Immanuel Quickley",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Jonathan Kuminga",
+              "name": "Scottie Barnes",
               "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Joan Beringer",
+              "name": "Trayce Jackson-Davis",
               "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Terrence Shannon Jr.",
-              "position": "G",
+              "name": "Kawhi Leonard",
+              "position": "F",
               "status": "Out",
               "detail": ""
             }
           ]
         },
         {
-          "team": "Denver Nuggets",
-          "count": 4,
-          "players": [
-            {
-              "name": "Derrick Jones Jr.",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Rui Hachimura",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Trevon Brazile",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Spencer Jones",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "eventId": "401910231",
-      "name": "Brooklyn Nets at Sacramento Kings",
-      "kickoffUtc": "2026-12-31T23:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Sacramento Kings",
-      "away": "Brooklyn Nets",
-      "homeScore": "105",
-      "awayScore": "129",
-      "injuries": [
-        {
-          "team": "Sacramento Kings",
-          "count": 4,
-          "players": [
-            {
-              "name": "De'Andre Hunter",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Leaky Black",
-              "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Gabe Vincent",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Ben Simmons",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        },
-        {
-          "team": "Brooklyn Nets",
-          "count": 1,
-          "players": [
-            {
-              "name": "Nolan Traore",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "eventId": "401910232",
-      "name": "Los Angeles Lakers at New Orleans Pelicans",
-      "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_FINAL",
-      "home": "New Orleans Pelicans",
-      "away": "Los Angeles Lakers",
-      "homeScore": "111",
-      "awayScore": "116",
-      "injuries": [
-        {
-          "team": "New Orleans Pelicans",
+          "team": "LA Clippers",
           "count": 3,
           "players": [
             {
-              "name": "Zion Williamson",
+              "name": "Baba Miller",
               "position": "F",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Michael Porter Jr.",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Herbert Jones",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            }
-          ]
-        },
-        {
-          "team": "Los Angeles Lakers",
-          "count": 2,
-          "players": [
-            {
-              "name": "Walker Kessler",
-              "position": "C",
+              "name": "Bradley Beal",
+              "position": "G",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Chris Manon",
+              "name": "Jordan Miller",
               "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             }
           ]
@@ -462,99 +234,39 @@
       ]
     },
     {
-      "eventId": "401910233",
-      "name": "Miami Heat at Oklahoma City Thunder",
-      "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Oklahoma City Thunder",
-      "away": "Miami Heat",
-      "homeScore": "114",
-      "awayScore": "109",
+      "eventId": "401910238",
+      "name": "Philadelphia 76ers at Milwaukee Bucks",
+      "kickoffUtc": "2027-01-02T01:00Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Milwaukee Bucks",
+      "away": "Philadelphia 76ers",
+      "homeScore": "0",
+      "awayScore": "0",
       "injuries": [
         {
-          "team": "Oklahoma City Thunder",
-          "count": 5,
-          "players": [
-            {
-              "name": "Chet Holmgren",
-              "position": "C",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Ajay Mitchell",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Jalen Williams",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Thomas Sorber",
-              "position": "C",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Cason Wallace",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            }
-          ]
-        },
-        {
-          "team": "Miami Heat",
-          "count": 1,
-          "players": [
-            {
-              "name": "Tim Hardaway Jr.",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "eventId": "401910234",
-      "name": "New York Knicks at Phoenix Suns",
-      "kickoffUtc": "2027-01-01T02:00Z",
-      "status": "STATUS_FINAL",
-      "home": "Phoenix Suns",
-      "away": "New York Knicks",
-      "homeScore": "121",
-      "awayScore": "102",
-      "injuries": [
-        {
-          "team": "Phoenix Suns",
+          "team": "Milwaukee Bucks",
           "count": 4,
           "players": [
             {
-              "name": "Dejounte Murray",
+              "name": "Ryan Rollins",
               "position": "G",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Koa Peat",
+              "name": "Kyle Kuzma",
               "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Dillon Brooks",
+              "name": "Jaime Jaquez Jr.",
               "position": "F",
               "status": "Out",
               "detail": ""
             },
             {
-              "name": "Mark Williams",
+              "name": "Myles Turner",
               "position": "C",
               "status": "Out",
               "detail": ""
@@ -562,37 +274,163 @@
           ]
         },
         {
-          "team": "New York Knicks",
+          "team": "Philadelphia 76ers",
+          "count": 3,
+          "players": [
+            {
+              "name": "Kentavious Caldwell-Pope",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "VJ Edgecombe",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Ariel Hukporti",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910239",
+      "name": "Dallas Mavericks at Houston Rockets",
+      "kickoffUtc": "2027-01-02T01:30Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Houston Rockets",
+      "away": "Dallas Mavericks",
+      "homeScore": "0",
+      "awayScore": "0",
+      "injuries": [
+        {
+          "team": "Houston Rockets",
+          "count": 2,
+          "players": [
+            {
+              "name": "Tari Eason",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Julian Phillips",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Dallas Mavericks",
           "count": 5,
           "players": [
             {
-              "name": "OG Anunoby",
+              "name": "Tobi Lawal",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Cooper Flagg",
               "position": "F",
               "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Landry Shamet",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Jordan Clarkson",
-              "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Miles McBride",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Mohamed Diawara",
+              "name": "Caleb Martin",
               "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Daniel Gafford",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Kyrie Irving",
+              "position": "G",
               "status": "Out",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "eventId": "401910240",
+      "name": "Boston Celtics at Utah Jazz",
+      "kickoffUtc": "2027-01-02T02:30Z",
+      "status": "STATUS_SCHEDULED",
+      "home": "Utah Jazz",
+      "away": "Boston Celtics",
+      "homeScore": "0",
+      "awayScore": "0",
+      "injuries": [
+        {
+          "team": "Utah Jazz",
+          "count": 5,
+          "players": [
+            {
+              "name": "Josh Green",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Ace Bailey",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Jaxson Hayes",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Jusuf Nurkic",
+              "position": "C",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Chucky Hepburn",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "team": "Boston Celtics",
+          "count": 3,
+          "players": [
+            {
+              "name": "Mitchell Robinson",
+              "position": "C",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Devin Carter",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Jayson Tatum",
+              "position": "F",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
