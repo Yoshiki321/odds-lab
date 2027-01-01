@@ -1,14 +1,5 @@
 {
   "done": {
-    "football|卡萨皮亚|法马利康|29976165|T-30m": 1798568100674,
-    "football|casapia|famalicao|29976165|T-30m": 1798568100674,
-    "football|卡萨皮亚|法马利康|29976165|T-10m": 1798569001212,
-    "football|赫尔城|利兹联|29976210|T-1h": 1798569001212,
-    "football|hull|leeds|29976210|T-1h": 1798569001212,
-    "football|tottenham|brighton|29976210|T-1h": 1798569001212,
-    "football|casapia|famalicao|29976165|T-10m": 1798569001212,
-    "nba|维尔茨堡|耶拿|29976180|T-30m": 1798569001212,
-    "nba|巴斯克|巴伦西亚|29976210|T-1h": 1798569001212,
     "football|伯恩利|林肯城|29976225|T-1h": 1798569900673,
     "football|米堡|博尔顿|29976225|T-1h": 1798569900673,
     "football|诺维奇|查尔顿|29976225|T-1h": 1798569900673,
@@ -544,11 +535,13 @@
     "football|皇家社会|奥萨苏纳|29981850|T-24h": 1798825141227,
     "football|bournemouth|astonvilla|29981850|T-24h": 1798825141227,
     "football|sociedad|osasuna|29981850|T-24h": 1798825141227,
-    "football|valladolid|burgos|29981850|T-24h": 1798825141227
+    "football|valladolid|burgos|29981850|T-24h": 1798825141227,
+    "nba|猛龙|快船|29980830|T-6h": 1798828741294,
+    "nba|活塞|魔术|29980830|T-6h": 1798828741294
   },
   "lastSharpAttempt": 1798820642225,
-  "lastInjury": 1798825141227,
-  "lastModelShadow": 1798825141227,
-  "updatedAt": 1798826941290,
+  "lastInjury": 1798828741294,
+  "lastModelShadow": 1798828741294,
+  "updatedAt": 1798828741294,
   "lastResidualFeatures": 1798809842080
 }
