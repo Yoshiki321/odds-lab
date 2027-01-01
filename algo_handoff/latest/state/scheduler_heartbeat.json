@@ -1,9 +1,17 @@
 {
-  "at": "2027-01-01T23:09:01.387Z",
-  "atBJ": "2027-01-02 07:09:01",
+  "at": "2027-01-01T23:39:03.951Z",
+  "atBJ": "2027-01-02 07:39:03",
   "events48h": 86,
-  "dueStages": 0,
-  "actions": [],
+  "dueStages": 3,
+  "actions": [
+    {
+      "action": "scrape_odds",
+      "ok": true,
+      "ms": 2538,
+      "stages": 3,
+      "err": null
+    }
+  ],
   "nextEvent": {
     "sport": "nba",
     "source": "data/odds/_latest",
