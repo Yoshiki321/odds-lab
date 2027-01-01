@@ -1,6 +1,5 @@
 {
   "done": {
-    "football|墨胜利|惠灵顿|29975565|T-3h": 1798523100633,
     "football|墨胜利|惠灵顿|29975565|T-1h": 1798530301007,
     "football|墨胜利|惠灵顿|29975565|T-30m": 1798532100800,
     "football|墨胜利|惠灵顿|29975565|T-10m": 1798533001118,
@@ -493,7 +492,7 @@
   },
   "lastSharpAttempt": 1798777441811,
   "lastInjury": 1798766641728,
-  "lastModelShadow": 1798779241830,
-  "updatedAt": 1798781941985,
+  "lastModelShadow": 1798782841880,
+  "updatedAt": 1798783742094,
   "lastResidualFeatures": 1798777441811
 }
