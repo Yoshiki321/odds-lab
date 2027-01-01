@@ -1,14 +1,5 @@
 {
   "done": {
-    "football|本菲卡|里斯本|29976285|T-30m": 1798575300739,
-    "football|维拉|利物浦|29977695|T-24h": 1798575300739,
-    "football|伊普斯|切尔西|29977695|T-24h": 1798575300739,
-    "football|astonvilla|liverpool|29977695|T-24h": 1798575300739,
-    "football|ipswich|chelsea|29977695|T-24h": 1798575300739,
-    "football|benfica|splisbon|29976285|T-30m": 1798575300739,
-    "football|estoril|alverca|29977695|T-24h": 1798575300739,
-    "football|本菲卡|里斯本|29976285|T-10m": 1798576201254,
-    "football|benfica|splisbon|29976285|T-10m": 1798576201254,
     "nba|步行者|快船|29976480|T-3h": 1798578001271,
     "nba|老鹰|公牛|29976480|T-3h": 1798578001271,
     "nba|黄蜂|魔术|29976480|T-3h": 1798578001271,
@@ -463,11 +454,14 @@
     "football|toulouse|angers|29982000|T-24h": 1798834141417,
     "football|troyes|rennes|29982000|T-24h": 1798834141417,
     "football|espanol|barcelona|29982000|T-24h": 1798834141417,
-    "football|granada|almeria|29982000|T-24h": 1798834141417
+    "football|granada|almeria|29982000|T-24h": 1798834141417,
+    "football|里斯本|圣克拉拉|29982030|T-24h": 1798835941478,
+    "football|splisbon|santaclara|29982030|T-24h": 1798835941478,
+    "nba|爵士|凯尔特人|29980950|T-6h": 1798835941478
   },
   "lastSharpAttempt": 1798832341401,
-  "lastInjury": 1798832341401,
-  "lastModelShadow": 1798832341401,
-  "updatedAt": 1798834141417,
+  "lastInjury": 1798835941478,
+  "lastModelShadow": 1798835941478,
+  "updatedAt": 1798835941478,
   "lastResidualFeatures": 1798809842080
 }
