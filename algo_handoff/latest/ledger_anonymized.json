@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-01T02:21:15.449Z",
+  "generatedAt": "2027-01-01T02:51:16.882Z",
   "rows": [
     {
       "mid": "5860839",
@@ -893,14 +893,16 @@
       "odds": 1.91,
       "amount": 5,
       "stake": 5,
-      "status": "open",
-      "result": null,
-      "pnl": null,
+      "status": "settled",
+      "result": 3,
+      "betResult": 3,
+      "pnl": -5,
       "trial": true,
       "trialMode": "small_trial_manual_confirm",
       "proposalOdds": 1.96,
       "slippageFromProposal": 0.05,
-      "placedAt": "2026-12-31T14:32:53.547Z"
+      "placedAt": "2026-12-31T14:32:53.547Z",
+      "settledAt": "2027-01-01T02:21:35.973Z"
     }
   ]
 }

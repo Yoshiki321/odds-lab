@@ -1,8 +1,11 @@
 {
-  "active": true,
-  "at": "2027-01-01T02:10:01.564Z",
-  "message": "登录状态未确认，跳过账户接口（本地账本检查已完成）",
+  "active": false,
+  "at": "2027-01-01T02:40:01.581Z",
+  "message": null,
   "localProblems": [],
-  "carriedForward": true,
-  "manualOrdersIgnored": null
+  "carriedForward": false,
+  "manualOrdersIgnored": {
+    "reason": "用户确认平台账户里的人工订单均为其本人操作，不调查、不补写、不纳入自动化账本，也不视为自动化异常。",
+    "since": "2026-12-24T13:30:00+08:00"
+  }
 }

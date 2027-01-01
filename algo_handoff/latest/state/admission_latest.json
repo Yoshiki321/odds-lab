@@ -1,23 +1,22 @@
 {
-  "at": "2027-01-01T02:09:01.576Z",
-  "atBJ": "2027-01-01 10:09:01",
+  "at": "2027-01-01T02:39:01.668Z",
+  "atBJ": "2027-01-01 10:39:01",
   "sports": {
     "football": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-01T02:09:02.716Z",
+        "checkedAt": "2027-01-01T02:39:02.570Z",
         "action": "HOLD",
         "reasons": [
-          "存在在途或未确认记录，先核账",
-          "登录状态未确认或超过15分钟",
+          "触发连亏熔断：已连续亏损 3 笔（阈值 3）",
           "对应模型未通过样本外验证",
           "模型时间无效或过期",
           "赛前特征文件缺失或损坏"
         ],
         "ledger": {
-          "settled": 44,
-          "open": 1,
-          "openRisk": 5,
+          "settled": 45,
+          "open": 0,
+          "openRisk": 0,
           "dailyStake": 0
         },
         "snapshotOnly": {
@@ -37,18 +36,17 @@
     "nba": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-01T02:09:03.426Z",
+        "checkedAt": "2027-01-01T02:39:03.161Z",
         "action": "HOLD",
         "reasons": [
-          "存在在途或未确认记录，先核账",
-          "登录状态未确认或超过15分钟",
+          "触发连亏熔断：已连续亏损 3 笔（阈值 3）",
           "对应模型缺失或损坏",
           "赛前特征文件缺失或损坏"
         ],
         "ledger": {
-          "settled": 44,
-          "open": 1,
-          "openRisk": 5,
+          "settled": 45,
+          "open": 0,
+          "openRisk": 0,
           "dailyStake": 0
         },
         "snapshotOnly": {

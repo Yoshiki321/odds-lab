@@ -1,18 +1,18 @@
 {
-  "at": "2027-01-01T02:10:01.564Z",
-  "atBJ": "2027-01-01 10:10:01",
+  "at": "2027-01-01T02:40:01.581Z",
+  "atBJ": "2027-01-01 10:40:01",
   "login": {
-    "ok": false,
-    "rawOk": false,
+    "ok": true,
+    "rawOk": true,
     "ageMin": 1,
-    "at": "2027-01-01 10:09:03"
+    "at": "2027-01-01 10:39:03"
   },
   "local": {
     "ledger": {
       "rows": 45,
-      "settled": 44,
-      "open": 1,
-      "openRisk": 5,
+      "settled": 45,
+      "open": 0,
+      "openRisk": 0,
       "unknownReceipts": 0,
       "duplicates": 0,
       "openOlderThan7d": 0,
@@ -28,9 +28,36 @@
     "problems": [],
     "warnings": []
   },
-  "results": [],
-  "recon": null,
-  "alert": "登录状态未确认，跳过账户接口（本地账本检查已完成）",
-  "alertCarriedForward": true,
-  "alertActive": true
+  "results": [
+    {
+      "step": "fetch_football_results",
+      "day": "2026-12-31",
+      "ok": true,
+      "out": "赛果 2026-12-31 2027-01-01~2027-01-02 已开奖 0 场"
+    }
+  ],
+  "recon": {
+    "ok": true,
+    "balance": 127.75,
+    "unsettledCount": null,
+    "ordersFromApi": 29,
+    "settled": {
+      "win": 13,
+      "halfWin": 0,
+      "lose": 14,
+      "pending": 0,
+      "other": 2
+    },
+    "netPnlFromOrders": -295,
+    "checkedAt": "2027-01-01T02:40:04.798Z"
+  },
+  "alert": null,
+  "reconMismatches": [
+    "余额 127.75 与账本快照 132.75 不一致"
+  ],
+  "manualOrdersIgnored": {
+    "reason": "用户确认平台账户里的人工订单均为其本人操作，不调查、不补写、不纳入自动化账本，也不视为自动化异常。",
+    "since": "2026-12-24T13:30:00+08:00"
+  },
+  "alertActive": false
 }
