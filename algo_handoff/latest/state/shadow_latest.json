@@ -1,21 +1,10 @@
 {
-  "at": "2027-01-01T14:24:02.299Z",
-  "atBJ": "2027-01-01 22:24:02",
+  "at": "2027-01-01T15:24:10.521Z",
+  "atBJ": "2027-01-01 23:24:10",
   "mode": "model",
   "sport": "football",
   "signals": 0,
-  "skipped": null,
+  "skipped": "登录状态未确认或过期",
   "quota": null,
-  "funding": {
-    "riskLoaded": true,
-    "singleMin": 5,
-    "cap": 13,
-    "balance": 132.75,
-    "sized": 0,
-    "rejected": 0,
-    "reasons": {},
-    "errors": []
-  },
-  "scannerOk": true,
-  "scannerMs": 142881
+  "funding": null
 }

@@ -1,11 +1,11 @@
 {
-  "at": "2027-01-01T15:10:01.786Z",
-  "atBJ": "2027-01-01 23:10:01",
+  "at": "2027-01-01T15:40:01.796Z",
+  "atBJ": "2027-01-01 23:40:01",
   "login": {
-    "ok": true,
-    "rawOk": true,
+    "ok": false,
+    "rawOk": false,
     "ageMin": 1,
-    "at": "2027-01-01 23:09:04"
+    "at": "2027-01-01 23:39:03"
   },
   "local": {
     "ledger": {
@@ -28,17 +28,8 @@
     "problems": [],
     "warnings": []
   },
-  "results": [
-    {
-      "step": "fetch_football_results",
-      "day": "2027-01-01",
-      "ok": true,
-      "out": "赛果 2027-01-01 2027-01-01~2027-01-04 已开奖 0 场"
-    }
-  ],
-  "recon": {
-    "skipped": "距上次对账不足 1 小时"
-  },
-  "alert": null,
-  "alertActive": false
+  "results": [],
+  "recon": null,
+  "alert": "登录状态未确认，跳过账户接口（本地账本检查已完成）",
+  "alertActive": true
 }
