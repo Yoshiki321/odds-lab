@@ -490,11 +490,12 @@
     "football|西悉尼|麦克阿瑟|29979840|T-3h": 1798780141924,
     "nba|塔斯马尼|珀斯|29979870|T-3h": 1798781941985,
     "football|米尔沃尔|伍尔弗|29980110|T-6h": 1798785542011,
-    "football|millwall|wolves|29980110|T-6h": 1798785542011
+    "football|millwall|wolves|29980110|T-6h": 1798785542011,
+    "football|西悉尼|麦克阿瑟|29979840|T-1h": 1798787342178
   },
   "lastSharpAttempt": 1798777441811,
   "lastInjury": 1798766641728,
-  "lastModelShadow": 1798782841880,
-  "updatedAt": 1798785542011,
+  "lastModelShadow": 1798786441964,
+  "updatedAt": 1798787342178,
   "lastResidualFeatures": 1798777441811
 }
