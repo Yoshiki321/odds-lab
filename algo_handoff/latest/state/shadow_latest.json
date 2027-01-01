@@ -1,10 +1,23 @@
 {
-  "at": "2027-01-01T01:54:04.558Z",
-  "atBJ": "2027-01-01 09:54:04",
+  "at": "2027-01-01T02:54:01.970Z",
+  "atBJ": "2027-01-01 10:54:01",
   "mode": "model",
-  "sport": "nba",
-  "signals": 0,
-  "skipped": "登录状态未确认或过期",
+  "sport": "football",
+  "signals": 12,
+  "skipped": null,
   "quota": null,
-  "funding": null
+  "funding": {
+    "riskLoaded": true,
+    "singleMin": 5,
+    "cap": 13,
+    "balance": 132.75,
+    "sized": 0,
+    "rejected": 6,
+    "reasons": {
+      "资金分配拒绝": 6
+    },
+    "errors": []
+  },
+  "scannerOk": true,
+  "scannerMs": 15544
 }
