@@ -508,11 +508,13 @@
     "football|swansea|charlton|29980260|T-6h": 1798794541927,
     "football|watford|qpr|29980260|T-6h": 1798794541927,
     "football|westbrom|stoke|29980260|T-6h": 1798794541927,
-    "football|wrexham|bolton|29980260|T-6h": 1798794541927
+    "football|wrexham|bolton|29980260|T-6h": 1798794541927,
+    "football|米尔沃尔|伍尔弗|29980110|T-3h": 1798796342254,
+    "football|millwall|wolves|29980110|T-3h": 1798796342254
   },
   "lastSharpAttempt": 1798788241941,
   "lastInjury": 1798766641728,
-  "lastModelShadow": 1798790942015,
-  "updatedAt": 1798794541927,
+  "lastModelShadow": 1798795441932,
+  "updatedAt": 1798796342254,
   "lastResidualFeatures": 1798788241941
 }
