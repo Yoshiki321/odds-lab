@@ -1,7 +1,5 @@
 {
   "done": {
-    "football|赫尔城|利兹联|29976210|T-6h": 1798551000997,
-    "nba|巴斯克|巴伦西亚|29976210|T-6h": 1798551000997,
     "football|伯恩利|林肯城|29976225|T-6h": 1798551900598,
     "football|米堡|博尔顿|29976225|T-6h": 1798551900598,
     "football|诺维奇|查尔顿|29976225|T-6h": 1798551900598,
@@ -536,9 +534,9 @@
     "football|vallecano|athmadrid|29981580|T-24h": 1798808942243,
     "football|eibar|sociedadb|29981580|T-24h": 1798808942243
   },
-  "lastSharpAttempt": 1798799041972,
+  "lastSharpAttempt": 1798809842080,
   "lastInjury": 1798808942243,
-  "lastModelShadow": 1798806242026,
-  "updatedAt": 1798808942243,
-  "lastResidualFeatures": 1798799041972
+  "lastModelShadow": 1798809842080,
+  "updatedAt": 1798810742157,
+  "lastResidualFeatures": 1798809842080
 }
