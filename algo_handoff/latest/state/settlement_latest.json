@@ -1,11 +1,11 @@
 {
-  "at": "2027-01-01T03:40:01.595Z",
-  "atBJ": "2027-01-01 11:40:01",
+  "at": "2027-01-01T04:10:01.610Z",
+  "atBJ": "2027-01-01 12:10:01",
   "login": {
     "ok": true,
     "rawOk": true,
     "ageMin": 1,
-    "at": "2027-01-01 11:39:03"
+    "at": "2027-01-01 12:09:03"
   },
   "local": {
     "ledger": {
@@ -31,33 +31,14 @@
   "results": [
     {
       "step": "fetch_football_results",
-      "day": "2026-12-31",
+      "day": "2027-01-01",
       "ok": true,
-      "out": "赛果 2026-12-31 2027-01-01~2027-01-02 已开奖 0 场"
+      "out": "赛果 2027-01-01 2027-01-01~2027-01-04 已开奖 0 场"
     }
   ],
   "recon": {
-    "ok": true,
-    "balance": 127.75,
-    "unsettledCount": null,
-    "ordersFromApi": 29,
-    "settled": {
-      "win": 13,
-      "halfWin": 0,
-      "lose": 14,
-      "pending": 0,
-      "other": 2
-    },
-    "netPnlFromOrders": -295,
-    "checkedAt": "2027-01-01T03:40:05.387Z"
+    "skipped": "距上次对账不足 1 小时"
   },
   "alert": null,
-  "reconMismatches": [
-    "余额 127.75 与账本快照 132.75 不一致"
-  ],
-  "manualOrdersIgnored": {
-    "reason": "用户确认平台账户里的人工订单均为其本人操作，不调查、不补写、不纳入自动化账本，也不视为自动化异常。",
-    "since": "2026-12-24T13:30:00+08:00"
-  },
   "alertActive": false
 }
