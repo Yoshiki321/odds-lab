@@ -1,24 +1,20 @@
 {
-  "generatedAt": "2027-01-01T01:51:15.051Z",
+  "generatedAt": "2027-01-01T02:21:15.443Z",
   "source": "C:/zs/odds-lab/data/experiment_survival_100/snapshots/_state.json",
   "counts": {
     "seen": 3205,
     "mainOk": 3144,
     "closingOk": 2915,
     "auxOk": 3147,
-    "missing": 173,
-    "firstSeen": 5957
+    "missing": 177,
+    "firstSeen": 5966
   },
   "heartbeat": {
-    "at": "2027-01-01 07:40:22",
-    "atMs": 1798760422539,
+    "at": "2027-01-01 10:20:26",
+    "atMs": 1798770026245,
     "dueCount": 0,
-    "clockOffsetMs": -468
+    "clockOffsetMs": -543
   },
-  "authError": {
-    "at": "2027-01-01 09:50:18",
-    "code": "0401013",
-    "msg": "赛程接口连续失败: 接口错误 code=0401013 msg=账户信息已过期,请重新登录"
-  },
+  "authError": null,
   "lastNetworkError": null
 }

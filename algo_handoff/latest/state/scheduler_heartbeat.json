@@ -1,25 +1,25 @@
 {
-  "at": "2027-01-01T01:39:04.398Z",
-  "atBJ": "2027-01-01 09:39:04",
-  "events48h": 49,
+  "at": "2027-01-01T02:09:04.602Z",
+  "atBJ": "2027-01-01 10:09:04",
+  "events48h": 48,
   "dueStages": 1,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2631,
+      "ms": 2766,
       "stages": 1,
       "err": null
     }
   ],
   "nextEvent": {
-    "sport": "nba",
-    "source": "data/odds/_latest",
-    "mid": "2043825",
-    "league": "美职篮",
-    "home": "太阳",
-    "away": "尼克斯",
-    "kickoffMs": 1798768800000,
-    "key": "nba|太阳|尼克斯|29979480"
+    "sport": "football",
+    "source": "data/today",
+    "mid": "2043826",
+    "league": "澳超",
+    "home": "西悉尼",
+    "away": "麦克阿瑟",
+    "kickoffMs": 1798790400000,
+    "key": "football|西悉尼|麦克阿瑟|29979840"
   }
 }

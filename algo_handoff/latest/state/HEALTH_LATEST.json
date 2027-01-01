@@ -1,25 +1,25 @@
 {
-  "at": "2027-01-01T01:20:01.561Z",
-  "atBJ": "2027-01-01 09:20:01",
-  "fingerprint": "5a8324837b1f4959",
+  "at": "2027-01-01T02:20:01.581Z",
+  "atBJ": "2027-01-01 10:20:01",
+  "fingerprint": "9cb0dd0bf03487d0",
   "issues": [
-    "shadow-record 连续失败 2 次：登录状态未确认或过期",
-    "settlement-check 连续失败 3 次：登录状态未确认，跳过账户接口（本地账本检查已完成）",
+    "shadow-record 连续失败 4 次：登录状态未确认或过期",
+    "settlement-check 连续失败 5 次：登录状态未确认，跳过账户接口（本地账本检查已完成）",
     "账本告警：登录状态未确认，跳过账户接口（本地账本检查已完成）"
   ],
   "tasks": [
     {
       "task": "refresh-schedule",
       "state": "ok",
-      "ageMin": 194.9,
+      "ageMin": 254.9,
       "lastOkAt": "2026-12-31T22:05:06.191Z",
       "message": "盘口刷新成功，今日 9 场；fixtures ok"
     },
     {
       "task": "scheduler",
       "state": "ok",
-      "ageMin": 11,
-      "lastOkAt": "2027-01-01T01:09:04.370Z",
+      "ageMin": 10.9,
+      "lastOkAt": "2027-01-01T02:09:04.606Z",
       "message": "执行 scrape_odds"
     },
     {
@@ -33,7 +33,7 @@
       "task": "admission-check",
       "state": "ok",
       "ageMin": 11,
-      "lastOkAt": "2027-01-01T01:09:03.211Z",
+      "lastOkAt": "2027-01-01T02:09:03.459Z",
       "message": "HOLD football: 存在在途或未确认记录，先核账/登录状态未确认或超过15分钟/对应模型未通过样本外验证/模型时间无效或过期/赛前特征文件缺失或损坏 | nba: 存在在途或未确认记录，先核账/登录状态未确认或超过15分钟/对应模型缺失或损坏/赛前特征文件缺失或损坏"
     },
     {
@@ -46,41 +46,41 @@
     {
       "task": "training-check",
       "state": "ok",
-      "ageMin": 290,
+      "ageMin": 350,
       "lastOkAt": "2026-12-31T20:30:01.956Z",
       "message": "检查完成，问题 3 项"
     },
     {
       "task": "weekly-retrain",
       "state": "ok",
-      "ageMin": 6028.6,
+      "ageMin": 6088.6,
       "lastOkAt": "2026-12-27T20:51:26.552Z",
       "message": "候选模型 3 个，失败 0 个；NBA 已训练"
     },
     {
       "task": "nightly-attribution",
       "state": "ok",
-      "ageMin": 516.6,
+      "ageMin": 576.6,
       "lastOkAt": "2026-12-31T16:43:23.846Z",
       "message": "宽表 9806 行，归因报告已生成"
     },
     {
       "task": "daily-update",
       "state": "fail",
-      "ageMin": 1698.4,
+      "ageMin": 1758.4,
       "lastOkAt": "2026-12-29T21:00:23.551Z",
       "message": "fetch origin main 连续 3 次失败"
     },
     {
       "task": "daily-report",
       "state": "ok",
-      "ageMin": 80,
+      "ageMin": 140,
       "lastOkAt": "2027-01-01T00:00:02.717Z",
       "message": "报告已生成（08:00）"
     },
     {
       "task": "health-check",
-      "state": "fail",
+      "state": "连续失败",
       "ageMin": 60,
       "lastOkAt": "2026-12-31T23:20:01.529Z",
       "message": "本轮运行中"
@@ -88,25 +88,25 @@
     {
       "task": "登录严查守护(2min)",
       "state": "ok",
-      "ageMin": 1
+      "ageMin": 0.3
     },
     {
       "task": "快照采集守护(5min)",
       "state": "ok",
-      "ageMin": 0
+      "ageMin": 0.6
     },
     {
       "task": "数据拉取 10:00",
       "state": "ok",
-      "ageMin": 1399.6
+      "ageMin": 19.5
     },
     {
       "task": "NBA 伤停 07:00",
       "state": "ok",
-      "ageMin": 140
+      "ageMin": 200
     }
   ],
-  "schedulerHeartbeatAgeMin": 11,
+  "schedulerHeartbeatAgeMin": 10.9,
   "quota": {
     "remaining": 54,
     "at": "2026-12-31T22:24:05.202Z",
@@ -126,5 +126,5 @@
       "stopPaidRequests": false
     }
   },
-  "snapshotAgeMin": 0
+  "snapshotAgeMin": 1
 }
