@@ -1,6 +1,6 @@
 {
-  "at": "2027-01-01T11:24:02.198Z",
-  "atBJ": "2027-01-01 19:24:02",
+  "at": "2027-01-01T12:24:04.714Z",
+  "atBJ": "2027-01-01 20:24:04",
   "mode": "model",
   "sport": "football",
   "signals": 0,
@@ -17,5 +17,5 @@
     "errors": []
   },
   "scannerOk": true,
-  "scannerMs": 236504
+  "scannerMs": 217913
 }

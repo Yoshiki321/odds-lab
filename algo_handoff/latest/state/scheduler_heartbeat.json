@@ -1,31 +1,25 @@
 {
-  "at": "2027-01-01T12:09:57.370Z",
-  "atBJ": "2027-01-01 20:09:57",
-  "events48h": 72,
-  "dueStages": 17,
+  "at": "2027-01-01T12:39:04.739Z",
+  "atBJ": "2027-01-01 20:39:04",
+  "events48h": 70,
+  "dueStages": 1,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2699,
-      "stages": 17,
-      "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 52533,
+      "ms": 2555,
+      "stages": 1,
       "err": null
     }
   ],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",
-    "mid": "2043827",
+    "mid": "2043828",
     "league": "英冠",
-    "home": "米尔沃尔",
-    "away": "伍尔弗",
-    "kickoffMs": 1798806600000,
-    "key": "football|米尔沃尔|伍尔弗|29980110"
+    "home": "伯明翰",
+    "away": "朴次茅斯",
+    "kickoffMs": 1798815600000,
+    "key": "football|伯明翰|朴次茅斯|29980260"
   }
 }
