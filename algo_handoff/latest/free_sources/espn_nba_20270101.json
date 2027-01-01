@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T01:24:04.311087+00:00",
+  "fetchedAtUtc": "2027-01-01T10:09:05.601390+00:00",
   "count": 9,
   "events": [
     {
@@ -326,13 +326,13 @@
           "count": 4,
           "players": [
             {
-              "name": "Rui Hachimura",
+              "name": "Derrick Jones Jr.",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Derrick Jones Jr.",
+              "name": "Rui Hachimura",
               "position": "F",
               "status": "Out",
               "detail": ""
@@ -365,18 +365,12 @@
       "injuries": [
         {
           "team": "Sacramento Kings",
-          "count": 5,
+          "count": 4,
           "players": [
-            {
-              "name": "Domantas Sabonis",
-              "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
             {
               "name": "De'Andre Hunter",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -417,32 +411,32 @@
       "eventId": "401910232",
       "name": "Los Angeles Lakers at New Orleans Pelicans",
       "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "New Orleans Pelicans",
       "away": "Los Angeles Lakers",
-      "homeScore": "10",
-      "awayScore": "24",
+      "homeScore": "111",
+      "awayScore": "116",
       "injuries": [
         {
           "team": "New Orleans Pelicans",
           "count": 3,
           "players": [
             {
-              "name": "Herbert Jones",
+              "name": "Zion Williamson",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Michael Porter Jr.",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Zion Williamson",
+              "name": "Herbert Jones",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
@@ -471,11 +465,11 @@
       "eventId": "401910233",
       "name": "Miami Heat at Oklahoma City Thunder",
       "kickoffUtc": "2027-01-01T01:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Oklahoma City Thunder",
       "away": "Miami Heat",
-      "homeScore": "16",
-      "awayScore": "13",
+      "homeScore": "114",
+      "awayScore": "109",
       "injuries": [
         {
           "team": "Oklahoma City Thunder",
@@ -520,7 +514,7 @@
             {
               "name": "Tim Hardaway Jr.",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
@@ -531,11 +525,11 @@
       "eventId": "401910234",
       "name": "New York Knicks at Phoenix Suns",
       "kickoffUtc": "2027-01-01T02:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_FINAL",
       "home": "Phoenix Suns",
       "away": "New York Knicks",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "121",
+      "awayScore": "102",
       "injuries": [
         {
           "team": "Phoenix Suns",
@@ -572,15 +566,21 @@
           "count": 5,
           "players": [
             {
-              "name": "Landry Shamet",
-              "position": "G",
-              "status": "Out",
+              "name": "OG Anunoby",
+              "position": "F",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "OG Anunoby",
-              "position": "F",
-              "status": "Out",
+              "name": "Landry Shamet",
+              "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Jordan Clarkson",
+              "position": "G",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -593,12 +593,6 @@
               "name": "Mohamed Diawara",
               "position": "F",
               "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Tyler Nickel",
-              "position": "F",
-              "status": "Day-To-Day",
               "detail": ""
             }
           ]
