@@ -19,7 +19,7 @@ try {
   const risk=read("risk_config.json");
   if (![risk.singleMin,risk.singleMax,risk.dailyMaxRisk,risk.experimentMaxLoss,risk.maxConcurrentOpenRisk].every(v=>Number.isFinite(v)&&v>0)) throw Error();
   const {rows}=readBook();
-  const metrics=computeRiskMetrics(rows);
+  const metrics=computeRiskMetrics(rows, undefined, risk.circuitBreakerResetAt);
   const killSwitchActive=fs.existsSync(path.join(root,"runtime/KILL_SWITCH"));
   const checks=checkCircuitBreakers({mode:"paper",metrics,risk,killSwitchActive});
   reasons.push(...checks.reasons);

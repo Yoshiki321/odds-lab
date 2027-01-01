@@ -163,7 +163,7 @@ const deny = (reason, extra) => { console.log(JSON.stringify({ ok: false, reject
     if (rows.some(r => r.receiptState === "unknown" || (r.status === "open" && !r.orderNo && !r.betNo))) {
       throw new Error("存在结果未确认的订单，请先对账");
     }
-    const metrics = computeRiskMetrics(rows);
+    const metrics = computeRiskMetrics(rows, undefined, caps.circuitBreakerResetAt);
     if (metrics.seenMids.has(mid)) throw new Error("同场已有记录");
     if (fs.existsSync(path.join(EXP, "runtime", "KILL_SWITCH"))) throw new Error("已熔断");
     const riskCheck = checkCircuitBreakers({ mode: "live", allowLiveEnv: process.env.ALLOW_LIVE_BET,

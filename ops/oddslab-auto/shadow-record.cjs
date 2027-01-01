@@ -47,7 +47,7 @@ function fundingView(signals) {
   if (out.cap != null && out.cap < risk.singleMin) out.reasons["快照单笔上限低于最低额"] = (out.reasons["快照单笔上限低于最低额"] || 0) + 1;
   let exec = null;
   try { exec = require(path.join(c.REPO, "tools", "ky_auto_executor.cjs")); } catch (e) { out.errors.push("执行器加载失败: " + e.message); }
-  const metrics = exec ? exec.computeRiskMetrics(rows) : null;
+  const metrics = exec ? exec.computeRiskMetrics(rows, undefined, risk?.circuitBreakerResetAt) : null;
   for (const s of signals) {
     if (!exec || !metrics || !Number.isFinite(out.balance)) { out.rejected++; out.reasons["资金/风控不可用"] = (out.reasons["资金/风控不可用"] || 0) + 1; continue; }
     try {

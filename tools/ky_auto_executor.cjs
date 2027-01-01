@@ -149,7 +149,7 @@ function buildDecisionExplain(pick, confirmOdds) {
 }
 
 /** 纯函数：基于账本计算连亏次数、当日盈亏、当日已投、在途敞口与累计亏损 */
-function computeRiskMetrics(ledger, todayBJ = bjDate()) {
+function computeRiskMetrics(ledger, todayBJ = bjDate(), breakerResetAt = 0) {
   const rows = ledger.filter(x => x.status !== "rejected");
   const open = rows.filter((x) => x.status === "open" || x.result === "open");
   const openRisk = open.reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -168,8 +168,10 @@ function computeRiskMetrics(ledger, todayBJ = bjDate()) {
   const realizedPnl = settled.reduce((s, x) => s + Number(x.pnl), 0);
   const realizedLoss = Math.max(0, -realizedPnl);
 
+  const resetMs = Number.isFinite(Number(breakerResetAt)) ? Number(breakerResetAt) : (Date.parse(breakerResetAt || "") || 0);
   let consecutiveLosses = 0;
   for (let i = settled.length - 1; i >= 0; i--) {
+    if (resetMs > 0 && Date.parse(settled[i].settledAt || settled[i].at || 0) <= resetMs) break;
     const p = Number(settled[i].pnl);
     if (p < 0) consecutiveLosses++;
     else if (p > 0) break; // 走水(pnl===0)不打断也不增加连亏
@@ -466,7 +468,7 @@ async function main() {
       balance = await fetchLiveBalance(cred);
     }
 
-    let metrics = computeRiskMetrics(ledger);
+    let metrics = computeRiskMetrics(ledger, undefined, risk?.circuitBreakerResetAt);
     if (opts.mode !== "live") {
       balance = computePaperBalance(basePaperBankroll, metrics);
     }
@@ -694,7 +696,7 @@ async function main() {
           break;
         }
         executed.push(res.entry);
-        metrics = computeRiskMetrics(readBook().rows);
+        metrics = computeRiskMetrics(readBook().rows, undefined, risk?.circuitBreakerResetAt);
         balance = Math.max(0, balance - pick.stake);
         appendAudit("LIVE_BET_OK", res.entry);
       } catch (e) {

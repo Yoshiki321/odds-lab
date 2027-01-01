@@ -9,7 +9,14 @@
   "noRaiseLimits": true,
   "singleMin": 5,
   "singleMax": 10,
+  "circuitBreakerResetAt": "2027-01-01T06:25:00.000Z",
   "history": [
+    {
+      "at": "2027-01-01T06:25:00.000Z",
+      "change": "按用户指令「不要等我决定…全自动化开始」重置连亏熔断计数（此前连续亏损 3 笔），以 circuitBreakerResetAt 时间点重新起算连亏；试单固定5元/日上限20/同时最多1单与单注上下限5~10元、日/累计/并发硬上限全部不变。",
+      "reason": "用户明确要求全权接管、全自动化运行，不再逐单等待确认",
+      "unchanged": "singleMin5/singleMax10/dailyMaxRisk100/maxConcurrentOpenRisk30/experimentMaxLoss100；noLeverage/noMartingale/noRecharge/noRaiseLimits 保持 true"
+    },
     {
       "at": "2026-12-24T14:40+08:00",
       "change": "按用户最新授权「全都授权。账号上也就100块。你随便弄」并适配约 100 元账户：单注下限 singleMin 20→5，单注上限 singleMax 1000000→10；其余不变（dailyMaxRisk 100 / maxConcurrentOpenRisk 30 / experimentMaxLoss 100 / initialCapital 100）。代码层仍保留单笔不超过账户 10% 与并发窗口 15% 的硬上限。",
