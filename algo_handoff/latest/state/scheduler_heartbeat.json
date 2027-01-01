@@ -1,48 +1,25 @@
 {
-  "at": "2027-01-01T19:39:06.787Z",
-  "atBJ": "2027-01-02 03:39:06",
-  "events48h": 80,
-  "dueStages": 3,
+  "at": "2027-01-01T20:09:04.042Z",
+  "atBJ": "2027-01-02 04:09:04",
+  "events48h": 85,
+  "dueStages": 11,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2708,
-      "stages": 3,
+      "ms": 2592,
+      "stages": 11,
       "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 2254,
-      "err": null
-    },
-    {
-      "action": "shadow_model",
-      "sport": "nba",
-      "ok": true,
-      "signals": 0,
-      "skipped": "登录状态未确认或过期",
-      "ms": 199
-    },
-    {
-      "action": "shadow_sharp",
-      "sport": "nba",
-      "ok": true,
-      "signals": 0,
-      "skipped": "登录状态未确认或过期",
-      "quota": null,
-      "ms": 194
     }
   ],
   "nextEvent": {
-    "sport": "football",
-    "source": "data/today",
-    "mid": "2043834",
-    "league": "英超",
-    "home": "利兹联",
-    "away": "埃弗顿",
-    "kickoffMs": 1798833600000,
-    "key": "football|利兹联|埃弗顿|29980560"
+    "sport": "nba",
+    "source": "data/odds/_latest",
+    "mid": "2043836",
+    "league": "美职篮",
+    "home": "奇才",
+    "away": "马刺",
+    "kickoffMs": 1798840800000,
+    "key": "nba|奇才|马刺|29980680"
   }
 }
