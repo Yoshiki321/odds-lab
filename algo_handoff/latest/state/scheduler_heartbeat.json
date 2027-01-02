@@ -1,31 +1,33 @@
 {
-  "at": "2027-01-02T12:39:07.123Z",
-  "atBJ": "2027-01-02 20:39:07",
-  "events48h": 104,
-  "dueStages": 4,
+  "at": "2027-01-02T13:11:01.185Z",
+  "atBJ": "2027-01-02 21:11:01",
+  "events48h": 101,
+  "dueStages": 12,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2658,
-      "stages": 4,
+      "ms": 2801,
+      "stages": 12,
       "err": null
     },
     {
-      "action": "fetch_nba_injury",
+      "action": "shadow_model",
+      "sport": "football",
       "ok": true,
-      "ms": 2430,
-      "err": null
+      "signals": 73,
+      "skipped": null,
+      "ms": 116218
     }
   ],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",
-    "mid": "2043844",
-    "league": "西甲",
-    "home": "巴列卡诺",
-    "away": "马竞",
-    "kickoffMs": 1798894800000,
-    "key": "football|巴列卡诺|马竞|29981580"
+    "mid": "2043845",
+    "league": "意甲",
+    "home": "佛罗伦萨",
+    "away": "拉齐奥",
+    "kickoffMs": 1798898400000,
+    "key": "football|佛罗伦萨|拉齐奥|29981640"
   }
 }
