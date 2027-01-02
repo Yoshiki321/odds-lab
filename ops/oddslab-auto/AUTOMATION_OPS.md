@@ -1,6 +1,6 @@
 # OddsLab 自动化运维说明（oddslab-auto）
 
-本目录是当前代码库 `C:\zs\odds-lab` 内的自动化运维层（`ops/oddslab-auto`）。它只读写运行状态、日志和报告，不覆盖生产账本、凭据、第三方配置（风控参数仅在用户明确授权后调整并写入 `history`）。
+本目录是当前代码库 `D:\造物空间\Lab\odds-lab` 内的自动化运维层（`ops/oddslab-auto`）。所有采集、风控、账本、日志与运行状态均保存在本机；HR 服务器只保留开云网页（Edge 登录页 + EdgeGuard 保活），本机通过 SSH 隧道 `OddsLab-CdpTunnel` 连接 HR 的 CDP 9333 抓取登录凭据。它只读写运行状态、日志和报告，不覆盖生产账本、凭据、第三方配置（风控参数仅在用户明确授权后调整并写入 `history`）。
 
 ## 1. 目录
 
@@ -67,13 +67,13 @@
 ## 7. 手动运行与核对
 
 ```powershell
-node C:\zs\odds-lab\ops\oddslab-auto\automation_tests.cjs
-node C:\zs\odds-lab\ops\oddslab-auto\scheduler.cjs --dry-run
-node C:\zs\odds-lab\ops\oddslab-auto\residual-features.cjs --dry-run
-node C:\zs\odds-lab\ops\oddslab-auto\daily-update.cjs --dry-run
-node C:\zs\odds-lab\ops\oddslab-auto\daily-report.cjs
+node D:\造物空间\Lab\odds-lab\ops\oddslab-auto\automation_tests.cjs
+node D:\造物空间\Lab\odds-lab\ops\oddslab-auto\scheduler.cjs --dry-run
+node D:\造物空间\Lab\odds-lab\ops\oddslab-auto\residual-features.cjs --dry-run
+node D:\造物空间\Lab\odds-lab\ops\oddslab-auto\daily-update.cjs --dry-run
+node D:\造物空间\Lab\odds-lab\ops\oddslab-auto\daily-report.cjs
 ```
 
-- 任务列表与下次运行时间：HR 服务器 Windows 任务计划 `OddsLab-*`（`schtasks /query /fo list /v`）。
+- 任务列表与下次运行时间：本机 Windows 任务计划 `OddsLab-*`（`schtasks /query /fo list /v`）；其中 `OddsLab-CdpTunnel` 负责维护到 HR Edge 的 CDP 隧道，HR 仅保留 `OddsLab-EdgeGuard` 让网页保活。
 - 健康汇总：`state/HEALTH_LATEST.json`
 - 最新报告：`reports/latest.md`

@@ -114,13 +114,21 @@ function daemonRunning() {
   let page;
   try {
     const b = await chromium.connectOverCDP(CDP, { timeout: 8000 });
-    page = b.contexts()[0].pages()[0];
+    const pages = (b.contexts()[0] && b.contexts()[0].pages()) || [];
+    page = pages.find((p) => p.url().includes("w7spda")) || pages[0];
   } catch (e) {
     log("need_manual_code"); // 浏览器没开：等用户手动开一次，不自动拉起
     process.exit(0);
   }
+  if (!page) {
+    log("need_manual_code");
+    process.exit(0);
+  }
   const url = page.url();
-  if (url.includes("/user/login")) {
+  let pageText = "";
+  try { pageText = await page.evaluate(() => (document.body && document.body.innerText || "").slice(0, 3000)); } catch {}
+  const loggedOut = url.includes("/user/login") || (!/Hi[，,]|退出登录|我的账户/.test(pageText) && /请先登录账号|忘记？\s*登录\s*注册/.test(pageText));
+  if (loggedOut) {
     log("waiting_login");
     process.exit(0);
   }

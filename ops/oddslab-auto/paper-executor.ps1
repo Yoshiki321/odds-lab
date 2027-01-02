@@ -1,7 +1,7 @@
 # OddsLab 自动下注编排器 - 仅 paper 模式 (零资金风险)
 # 未配置开云凭据或 KILL_SWITCH 存在时静默跳过;永不切换到 live。
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $cred = Join-Path $repo 'data\experiment_survival_100\runtime\api_credentials.json'
 $kill = Join-Path $repo 'data\experiment_survival_100\runtime\KILL_SWITCH'
 

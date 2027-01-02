@@ -1,9 +1,9 @@
 # OddsLab NBA 伤停名单抓取 (每日 07:00 / 10:00, 赛前窗口)
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $py = 'C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe'
 if (-not (Test-Path $py)) { $py = 'python' }
-$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
+$logDir = Join-Path $repo 'ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'nba-injury.log') -Append | Out-Null
 try {

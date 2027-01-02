@@ -2,5 +2,6 @@
 # Writes training wide table + attribution report into C:\zs\odds-lab\ops\oddslab-auto (never overwrites repo data).
 # Telemetry export is intentionally not called: it swallows inline build errors and uses git reset --hard/clean.
 $ErrorActionPreference = 'Stop'
-& node 'C:\zs\odds-lab\ops\oddslab-auto\nightly-attribution.cjs'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+& node (Join-Path $repo 'ops\oddslab-auto\nightly-attribution.cjs')
 exit $LASTEXITCODE

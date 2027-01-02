@@ -1,7 +1,7 @@
 # OddsLab Edge guard (1 min): keep the dedicated CDP browser alive for session/credential recapture.
 # ASCII only for PS 5.1. Never logs in, never clears cookies, never touches unrelated browser profiles.
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $auto = Join-Path $repo 'ops\oddslab-auto'
 $logDir = Join-Path $auto 'logs'
 $stateDir = Join-Path $auto 'state'
@@ -9,7 +9,7 @@ $logFile = Join-Path $logDir 'edge-guard.log'
 $stateFile = Join-Path $stateDir 'edge-guard.json'
 $cdpPort = 9333
 $edgeExe = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-$edgeArgs = '--remote-debugging-port=9333 --user-data-dir="C:\zs\odds-lab\.edge-auto" --no-first-run --no-default-browser-check --restore-last-session https://www.w7spda.vip:6501/game/sport'
+$edgeArgs = '--remote-debugging-port=9333 --user-data-dir="' + (Join-Path $repo '.edge-auto') + '" --no-first-run --no-default-browser-check --restore-last-session https://www.w7spda.vip:6501/game/sport'
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 New-Item -ItemType Directory -Force -Path $stateDir | Out-Null

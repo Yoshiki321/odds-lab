@@ -1,7 +1,7 @@
 # OddsLab strict login watch (2 min): check session, toast only on state change
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
-$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$logDir = Join-Path $repo 'ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'login-watch.log') -Append | Out-Null
 try {

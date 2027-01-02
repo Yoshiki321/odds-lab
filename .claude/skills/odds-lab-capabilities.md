@@ -6,7 +6,7 @@ description: Odds-Lab 全能力总技能 — 所有接口调用（开云 KY / �
 # Odds-Lab 全能力 Skill（odds-lab-capabilities）
 
 > 本文件把项目里**所有能力**（接口调用、数据采集、算法、训练、执行、审计、自动化）收口成一张可执行清单。
-> 其他 skill 是分项展开；本文件是总入口。所有命令默认工作目录 `C:\zs\odds-lab`。
+> 其他 skill 是分项展开；本文件是总入口。所有命令默认工作目录 `D:\造物空间\Lab\odds-lab`。
 
 ---
 
@@ -180,9 +180,9 @@ node tools/ky_auto_executor.cjs --mode shadow [--sport all] [--strategy sharp|mo
 
 ---
 
-## 六、本机自动化（HR 服务器 Windows 任务计划 + 仓库内 `ops/oddslab-auto\`）
+## 六、本机自动化（本机 Windows 任务计划 + 仓库内 `ops/oddslab-auto\`）
 
-> 定时任务已迁移到 HR 服务器 Windows 任务计划（`OddsLab-*`，`schtasks /query` 可查）；脚本与运行态统一在当前代码库 `C:\zs\odds-lab\ops\oddslab-auto\`，日志在 `logs\`。全部 `Asia/Shanghai`。
+> 定时任务已迁回本机 Windows 任务计划（`OddsLab-*`，`schtasks /query` 可查）；脚本与运行态统一在当前代码库 `D:\造物空间\Lab\odds-lab\ops\oddslab-auto\`，日志在 `logs\`。HR 服务器只保留开云网页与 `OddsLab-EdgeGuard` 保活，本机 `OddsLab-CdpTunnel` 通过 SSH 隧道连接 HR 的 CDP 9333。全部 `Asia/Shanghai`。
 
 | 任务 | 时间 | 命令/脚本 | 说明 |
 |---|---|---|---|

@@ -1,9 +1,9 @@
 # OddsLab weekly CLV audit + retrain (auto task). ASCII only (PS 5.1 encoding safe).
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $py = 'C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe'
 if (-not (Test-Path $py)) { $py = 'python' }
-$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
+$logDir = Join-Path $repo 'ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'weekly.log') -Append | Out-Null
 try {

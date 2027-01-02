@@ -1,7 +1,7 @@
 # OddsLab 跨庄尖盘影子扫描 (每日赛前黄金窗口, 零真钱)
 $ErrorActionPreference = 'Continue'
-$repo = 'C:\zs\odds-lab'
-$logDir = 'C:\zs\odds-lab\ops\oddslab-auto\logs'
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$logDir = Join-Path $repo 'ops\oddslab-auto\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Start-Transcript -Path (Join-Path $logDir 'sharp-shadow.log') -Append | Out-Null
 try {
