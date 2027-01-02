@@ -1,17 +1,17 @@
 {
-  "at": "2027-01-02T03:39:01.568Z",
-  "atBJ": "2027-01-02 11:39:01",
-  "events48h": 81,
+  "at": "2027-01-02T04:09:01.608Z",
+  "atBJ": "2027-01-02 12:09:01",
+  "events48h": 110,
   "dueStages": 0,
   "actions": [],
   "nextEvent": {
-    "sport": "football",
-    "source": "data/today",
-    "mid": "2043842",
-    "league": "澳超",
-    "home": "悉尼FC",
-    "away": "布里斯班",
-    "kickoffMs": 1798879200000,
-    "key": "football|悉尼fc|布里斯班|29981320"
+    "sport": "nba",
+    "source": "data/odds/_latest",
+    "mid": "2043887",
+    "league": "澳篮联",
+    "home": "伊拉瓦拉",
+    "away": "凯恩斯",
+    "kickoffMs": 1798871400000,
+    "key": "nba|伊拉瓦拉|凯恩斯|29981190"
   }
 }

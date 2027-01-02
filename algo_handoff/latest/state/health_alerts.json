@@ -1,7 +1,7 @@
 {
-  "fingerprint": "947cede2897ef6a8",
-  "at": "2027-01-02T03:20:01.799Z",
+  "fingerprint": "d4a6242f29d42ec4",
+  "at": "2027-01-02T04:20:01.790Z",
   "issues": [
-    "shadow-record 连续失败 16 次：登录状态未确认或过期"
+    "shadow-record 连续失败 17 次：扫描进程失败"
   ]
 }
