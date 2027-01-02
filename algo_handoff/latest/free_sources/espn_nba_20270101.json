@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T23:00:03.907177+00:00",
+  "fetchedAtUtc": "2027-01-01T23:54:04.091780+00:00",
   "count": 6,
   "events": [
     {
@@ -12,8 +12,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Washington Wizards",
       "away": "San Antonio Spurs",
-      "homeScore": "49",
-      "awayScore": "59",
+      "homeScore": "76",
+      "awayScore": "103",
       "injuries": [
         {
           "team": "Washington Wizards",
@@ -184,7 +184,7 @@
             {
               "name": "Jakob Poeltl",
               "position": "C",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
@@ -256,7 +256,7 @@
             {
               "name": "Ryan Rollins",
               "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
@@ -286,13 +286,13 @@
             {
               "name": "Kentavious Caldwell-Pope",
               "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
               "name": "VJ Edgecombe",
               "position": "G",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
