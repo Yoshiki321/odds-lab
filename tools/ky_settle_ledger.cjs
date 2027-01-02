@@ -75,19 +75,35 @@ async function main() {
   const origin = new URL(t.url).origin;
   const uid = auth.getUserId(c);
 
+  // 平台已结算订单查询：orderStatus=2（已结算），timeType 1/2 覆盖今日与历史；orderStatus=0/timeType=0 会返回空列表导致永不结算
   const recs = [];
-  for (let page = 1; page <= 5; page++) {
-    const body = { orderTypeFilter: 0, orderBy: 0, timeType: 0, orderStatus: 0, selected: 0, enablePreSettle: 0, userId: uid, page, size: 50 };
-    const raw = await post(origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now(), t.headers, body);
-    const j = JSON.parse(raw);
-    if (j.code !== "0000000") {
-      console.log(JSON.stringify({ ok: false, code: j.code, msg: j.msg }));
-      process.exit(1);
+  const seenOrders = new Set();
+  let okQueries = 0;
+  for (const timeType of [1, 2]) {
+    for (let page = 1; page <= 5; page++) {
+      const body = { orderTypeFilter: 0, orderBy: 0, timeType, orderStatus: 2, selected: 0, enablePreSettle: 0, userId: uid, page, size: 50 };
+      const raw = await post(origin + "/yewurecord/order/betRecord/getOrderListPB?t=" + Date.now(), t.headers, body);
+      const j = JSON.parse(raw);
+      if (j.code !== "0000000") {
+        if (page === 1) break;
+        console.log(JSON.stringify({ ok: false, code: j.code, msg: j.msg }));
+        process.exit(1);
+      }
+      okQueries++;
+      const d = unwrap(raw);
+      const list = d?.records ?? d?.data?.records ?? [];
+      for (const r of list) {
+        const k = String(r.orderNo || "");
+        if (k && seenOrders.has(k)) continue;
+        if (k) seenOrders.add(k);
+        recs.push(r);
+      }
+      if (!d || !d.hasNext || list.length < 50) break;
     }
-    const d = unwrap(raw);
-    const list = d?.records ?? d?.data?.records ?? [];
-    recs.push(...list);
-    if (!d || !d.hasNext || list.length < 50) break;
+  }
+  if (!okQueries) {
+    console.log(JSON.stringify({ ok: false, reason: "已结算订单列表查询失败" }));
+    process.exit(1);
   }
 
   const changed = updateBook(rows => reconcileRows(rows, recs, calcSettledPnl));
