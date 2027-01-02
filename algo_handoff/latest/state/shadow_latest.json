@@ -1,9 +1,9 @@
 {
-  "at": "2027-01-02T06:54:01.908Z",
-  "atBJ": "2027-01-02 14:54:01",
+  "at": "2027-01-02T07:28:15.328Z",
+  "atBJ": "2027-01-02 15:28:15",
   "mode": "model",
   "sport": "football",
-  "signals": 0,
+  "signals": 72,
   "skipped": null,
   "quota": null,
   "funding": {
@@ -12,10 +12,12 @@
     "cap": 12,
     "balance": 127.75,
     "sized": 0,
-    "rejected": 0,
-    "reasons": {},
+    "rejected": 72,
+    "reasons": {
+      "资金分配拒绝": 72
+    },
     "errors": []
   },
-  "scannerOk": false,
-  "scannerMs": 300046
+  "scannerOk": true,
+  "scannerMs": 116724
 }

@@ -1,6 +1,5 @@
 {
   "done": {
-    "nba|布里斯班|阿德莱德|29976990|T-1h": 1798615801067,
     "football|布里斯班|珀斯|29977000|T-1h": 1798616700623,
     "football|中央海岸|墨尔本城|29978400|T-24h": 1798617600998,
     "nba|布里斯班|阿德莱德|29976990|T-30m": 1798617600998,
@@ -451,11 +450,12 @@
     "football|brighton|manunited|29981550|T-6h": 1798871941676,
     "football|巴列卡诺|马竞|29981580|T-6h": 1798873741716,
     "football|vallecano|athmadrid|29981580|T-6h": 1798873741716,
-    "football|eibar|sociedadb|29981580|T-6h": 1798873741716
+    "football|eibar|sociedadb|29981580|T-6h": 1798873741716,
+    "nba|阿德莱德|墨凤凰|29981310|T-1h": 1798875541824
   },
   "lastSharpAttempt": 1798865641627,
   "lastInjury": 1798873741716,
   "lastModelShadow": 1798872841699,
-  "updatedAt": 1798873741716,
+  "updatedAt": 1798875541824,
   "lastResidualFeatures": 1798865641627
 }
