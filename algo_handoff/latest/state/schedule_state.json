@@ -467,11 +467,15 @@
     "football|brentford|crystalpalace|29981700|T-6h": 1798880941894,
     "football|liverpool|coventry|29981700|T-6h": 1798880941894,
     "football|nott'mforest|fulham|29981700|T-6h": 1798880941894,
-    "football|sunderland|hull|29981700|T-6h": 1798880941894
+    "football|sunderland|hull|29981700|T-6h": 1798880941894,
+    "football|莱万特|巴伦西亚|29981715|T-6h": 1798881841806,
+    "football|levante|valencia|29981715|T-6h": 1798881841806,
+    "football|girona|sabadell|29981715|T-6h": 1798881841806,
+    "football|brighton|manunited|29981550|T-3h": 1798882741985
   },
   "lastSharpAttempt": 1798876441747,
-  "lastInjury": 1798877342022,
+  "lastInjury": 1798881841806,
   "lastModelShadow": 1798880041770,
-  "updatedAt": 1798880941894,
+  "updatedAt": 1798882741985,
   "lastResidualFeatures": 1798876441747
 }
