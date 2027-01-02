@@ -476,11 +476,13 @@
     "football|布雷斯特|马赛|29981760|T-6h": 1798884541965,
     "football|brest|marseille|29981760|T-6h": 1798884541965,
     "football|vallecano|athmadrid|29981580|T-3h": 1798884541965,
-    "football|eibar|sociedadb|29981580|T-3h": 1798884541965
+    "football|eibar|sociedadb|29981580|T-3h": 1798884541965,
+    "football|卡利亚里|热那亚|29981490|T-1h": 1798886341940,
+    "football|cagliari|genoa|29981490|T-1h": 1798886341940
   },
   "lastSharpAttempt": 1798876441747,
-  "lastInjury": 1798881841806,
+  "lastInjury": 1798885441829,
   "lastModelShadow": 1798883641819,
-  "updatedAt": 1798884541965,
+  "updatedAt": 1798886341940,
   "lastResidualFeatures": 1798876441747
 }
