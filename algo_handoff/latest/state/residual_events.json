@@ -1,0 +1,20 @@
+[
+  {
+    "mid": "5952105",
+    "target": "ah",
+    "kickoffMs": 1798893000000,
+    "asOfMs": 1798865947153,
+    "date": "2027-01-02",
+    "h_id": "E0:Brighton",
+    "a_id": "E0:Man United",
+    "line": -0.75,
+    "odds_ah": [
+      2,
+      1.91
+    ],
+    "odds_ah_soft": [
+      2.06,
+      1.84
+    ]
+  }
+]

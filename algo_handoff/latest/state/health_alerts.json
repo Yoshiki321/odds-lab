@@ -1,7 +1,5 @@
 {
-  "fingerprint": "d4a6242f29d42ec4",
-  "at": "2027-01-02T04:20:01.790Z",
-  "issues": [
-    "shadow-record 连续失败 17 次：扫描进程失败"
-  ]
+  "fingerprint": "da39a3ee5e6b4b0d",
+  "at": "2027-01-02T05:20:01.820Z",
+  "issues": []
 }

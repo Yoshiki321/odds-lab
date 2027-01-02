@@ -1,22 +1,57 @@
 {
-  "at": "2027-01-02T01:54:08.315Z",
-  "atBJ": "2027-01-02 09:54:08",
+  "at": "2027-01-02T04:59:10.280Z",
+  "atBJ": "2027-01-02 12:59:10",
   "task": "residual-features",
-  "now": 1798854848007,
+  "now": 1798865949967,
   "nowNote": "real-now",
   "dryRun": false,
   "eventsOut": null,
   "out": "C:\\zs\\odds-lab\\data\\experiment_survival_100\\runtime\\residual_features.json",
   "counts": {
-    "summaries": 0,
-    "sharpEntries": 6,
-    "edgeGroups": 0,
-    "paired": 0,
-    "emitted": 0,
-    "skipped": {},
-    "skipExamples": {}
+    "summaries": 1,
+    "sharpEntries": 9,
+    "edgeGroups": 4,
+    "paired": 1,
+    "emitted": 1,
+    "skipped": {
+      "outside_window": 3
+    },
+    "skipExamples": {
+      "outside_window": [
+        {
+          "mid": "5915490"
+        },
+        {
+          "mid": "5952109"
+        },
+        {
+          "mid": "5952113"
+        }
+      ]
+    }
   },
-  "events": [],
-  "noop": true,
-  "reason": "没有同时点同线且通过全部校验的赛前报价，保留现有特征文件不变"
+  "events": [
+    {
+      "mid": "5952105",
+      "leagueCode": "E0",
+      "date": "2027-01-02",
+      "kickoffMs": 1798893000000,
+      "asOfMs": 1798865947153,
+      "line": -0.75,
+      "h_id": "E0:Brighton",
+      "a_id": "E0:Man United",
+      "home": "Brighton and Hove Albion",
+      "away": "Manchester United",
+      "sharpBook": "consensus(pinnacle+matchbook)",
+      "sharpSourceKey": "soccer_epl:h2h,spreads",
+      "sharpFetchedAtMs": 1798865944741,
+      "softScanAtMs": 1798865947153,
+      "scanSummaryAt": "2027-01-02T04:59:07.153Z"
+    }
+  ],
+  "pythonOk": true,
+  "pythonMs": 3405,
+  "freshCount": 1,
+  "finalFeatureCount": 1,
+  "outputBytes": 262
 }

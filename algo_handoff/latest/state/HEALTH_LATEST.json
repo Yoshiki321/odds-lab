@@ -1,15 +1,13 @@
 {
-  "at": "2027-01-02T04:20:01.790Z",
-  "atBJ": "2027-01-02 12:20:01",
-  "fingerprint": "d4a6242f29d42ec4",
-  "issues": [
-    "shadow-record 连续失败 17 次：扫描进程失败"
-  ],
+  "at": "2027-01-02T05:20:01.820Z",
+  "atBJ": "2027-01-02 13:20:01",
+  "fingerprint": "da39a3ee5e6b4b0d",
+  "issues": [],
   "tasks": [
     {
       "task": "refresh-schedule",
       "state": "ok",
-      "ageMin": 14.9,
+      "ageMin": 74.9,
       "lastOkAt": "2027-01-02T04:05:09.735Z",
       "message": "盘口刷新成功，今日 45 场；fixtures ok"
     },
@@ -17,62 +15,62 @@
       "task": "scheduler",
       "state": "ok",
       "ageMin": 11,
-      "lastOkAt": "2027-01-02T04:09:01.633Z",
+      "lastOkAt": "2027-01-02T05:09:01.852Z",
       "message": "无到点赛事，空转退出"
     },
     {
       "task": "shadow-record",
-      "state": "连续失败",
-      "ageMin": 21,
-      "lastOkAt": "2027-01-01T14:26:25.629Z",
-      "message": "扫描进程失败"
+      "state": "ok",
+      "ageMin": 20.9,
+      "lastOkAt": "2027-01-02T04:59:09.775Z",
+      "message": "原始信号 0 条；资金可执行 0 条"
     },
     {
       "task": "admission-check",
       "state": "ok",
       "ageMin": 11,
-      "lastOkAt": "2027-01-02T04:09:03.431Z",
-      "message": "HOLD football: 对应模型未通过样本外验证/模型时间无效或过期/赛前特征文件缺失或损坏 | nba: 对应模型缺失或损坏/赛前特征文件缺失或损坏"
+      "lastOkAt": "2027-01-02T05:09:03.341Z",
+      "message": "HOLD football: 对应模型未通过样本外验证/模型时间无效或过期/窗口内无匹配特征 | nba: 对应模型缺失或损坏/窗口内无匹配特征"
     },
     {
       "task": "settlement-check",
       "state": "ok",
       "ageMin": 10,
-      "lastOkAt": "2027-01-02T04:10:03.306Z",
+      "lastOkAt": "2027-01-02T05:10:03.090Z",
       "message": "账本与结算检查正常"
     },
     {
       "task": "training-check",
       "state": "ok",
-      "ageMin": 470,
+      "ageMin": 530,
       "lastOkAt": "2027-01-01T20:30:02.124Z",
       "message": "检查完成，问题 3 项"
     },
     {
       "task": "weekly-retrain",
       "state": "ok",
-      "ageMin": 7648.6,
+      "ageMin": 7708.6,
       "lastOkAt": "2026-12-27T20:51:26.552Z",
       "message": "候选模型 3 个，失败 0 个；NBA 已训练"
     },
     {
       "task": "nightly-attribution",
       "state": "ok",
-      "ageMin": 784.9,
+      "ageMin": 844.9,
       "lastOkAt": "2027-01-01T15:15:05.919Z",
       "message": "宽表 9806 行，归因报告已生成"
     },
     {
       "task": "daily-update",
       "state": "fail",
-      "ageMin": 3318.4,
+      "ageMin": 3378.4,
       "lastOkAt": "2026-12-29T21:00:23.551Z",
       "message": "fetch origin main 连续 3 次失败"
     },
     {
       "task": "daily-report",
       "state": "ok",
-      "ageMin": 260,
+      "ageMin": 320,
       "lastOkAt": "2027-01-02T00:00:02.797Z",
       "message": "报告已生成（08:00）"
     },
@@ -91,35 +89,35 @@
     {
       "task": "快照采集守护(5min)",
       "state": "ok",
-      "ageMin": 0.3
+      "ageMin": 0.2
     },
     {
       "task": "数据拉取 10:00",
       "state": "ok",
-      "ageMin": 139.4
+      "ageMin": 199.4
     },
     {
       "task": "NBA 伤停 07:00",
       "state": "ok",
-      "ageMin": 320
+      "ageMin": 380
     }
   ],
   "schedulerHeartbeatAgeMin": 11,
   "quota": {
-    "remaining": 496,
-    "at": "2027-01-01T13:26:54.579Z",
+    "remaining": 488,
+    "at": "2027-01-02T04:59:07.153Z",
     "source": "sharp 扫描日志",
-    "atBJ": "2027-01-01 21:26:54",
+    "atBJ": "2027-01-02 12:59:07",
     "plan": {
       "known": true,
-      "remaining": 496,
-      "reserve": 100,
-      "usable": 396,
-      "avgDailyUsed": 1.57,
-      "avgCostPerRun": 1.1,
-      "projectedDays": 315.9,
+      "remaining": 488,
+      "reserve": 98,
+      "usable": 390,
+      "avgDailyUsed": 2.57,
+      "avgCostPerRun": 1.45,
+      "projectedDays": 189.9,
       "horizonDays": 30,
-      "dailyCreditBudget": 13.2,
+      "dailyCreditBudget": 13,
       "maxPaidRunsPerDay": 4,
       "stopPaidRequests": false
     }

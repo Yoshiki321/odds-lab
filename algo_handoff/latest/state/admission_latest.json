@@ -1,16 +1,16 @@
 {
-  "at": "2027-01-02T04:39:01.974Z",
-  "atBJ": "2027-01-02 12:39:01",
+  "at": "2027-01-02T05:09:01.963Z",
+  "atBJ": "2027-01-02 13:09:01",
   "sports": {
     "football": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-02T04:39:02.642Z",
+        "checkedAt": "2027-01-02T05:09:02.627Z",
         "action": "HOLD",
         "reasons": [
           "对应模型未通过样本外验证",
           "模型时间无效或过期",
-          "赛前特征文件缺失或损坏"
+          "窗口内无匹配特征"
         ],
         "ledger": {
           "settled": 45,
@@ -28,18 +28,19 @@
           "target": "ah",
           "nEval": 8842,
           "verified": false
-        }
+        },
+        "featureCount": 0
       },
       "err": null
     },
     "nba": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-02T04:39:03.257Z",
+        "checkedAt": "2027-01-02T05:09:03.311Z",
         "action": "HOLD",
         "reasons": [
           "对应模型缺失或损坏",
-          "赛前特征文件缺失或损坏"
+          "窗口内无匹配特征"
         ],
         "ledger": {
           "settled": 45,
@@ -52,7 +53,8 @@
           "singleMin": 5,
           "cap": 13
         },
-        "sport": "nba"
+        "sport": "nba",
+        "featureCount": 0
       },
       "err": null
     }
