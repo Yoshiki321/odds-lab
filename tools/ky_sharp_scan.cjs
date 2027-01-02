@@ -205,6 +205,9 @@ function parseMatchBaseResponse(rawText) {
  * 带限流退避与会话失效快速熔断的单场盘口拉取器（解决连续并发触发 0401038 导致的 match_base_empty 漏扫）。
  */
 async function fetchMatchBaseWithRetry(fetchOnce, { maxTries = 3, baseDelayMs = 700, jitterMs = 400, sleepFn = null, randFn = Math.random } = {}) {
+  if (typeof fetchOnce !== "function") {
+    throw new TypeError("fetchMatchBaseWithRetry requires fetchOnce function as first argument");
+  }
   const sleep = sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
   let last = { ok: false, retryable: false, fatal: false, code: null, reason: "match_base_empty", base: null };
   for (let attempt = 1; attempt <= maxTries; attempt++) {

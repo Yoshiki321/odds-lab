@@ -25,6 +25,27 @@ const VIRTUAL = /梦幻|虚拟|电子|电竞|PANDA|EAFC|VS-|2K|E-BASKETBALL/i;
 const NBA_LEAGUE = /NBA|美职篮|美国职业篮球/i;
 const HTTP_TIMEOUT_MS = 15000;
 const NBA_SIGMA = 12.5;
+const DEFAULT_NBA_QUALITY_GATE = {
+  maxAbsLine: 9.5,
+  maxFavProb: 0.80,
+};
+
+/** NBA 让分盘质量门：拦截深盘尾部与极端强弱悬殊（常数 σ 正态假设在尾部易系统性高估 EV） */
+function evaluateNbaQualityGate(r, opts = {}) {
+  const maxAbsLine = Number.isFinite(opts.maxAbsLine) ? opts.maxAbsLine : DEFAULT_NBA_QUALITY_GATE.maxAbsLine;
+  const maxFavProb = Number.isFinite(opts.maxFavProb) ? opts.maxFavProb : DEFAULT_NBA_QUALITY_GATE.maxFavProb;
+  const reasons = [];
+  if (Number.isFinite(r.line) && Math.abs(r.line) > maxAbsLine) {
+    reasons.push(`NBA深盘尾部拦截(|line|=${Math.abs(r.line)}>${maxAbsLine})`);
+  }
+  if (Number.isFinite(r.pHomeMl)) {
+    const fav = Math.max(r.pHomeMl, 1 - r.pHomeMl);
+    if (fav > maxFavProb) {
+      reasons.push(`NBA极端强弱悬殊(maxFavProb=${fav.toFixed(3)}>${maxFavProb})`);
+    }
+  }
+  return { ok: reasons.length === 0, reasons };
+}
 
 const ALLOW_INSECURE_TLS = process.env.KY_ALLOW_INSECURE_TLS === "1";
 
@@ -202,8 +223,14 @@ async function main() {
     }
   }
 
+  for (const r of rows) {
+    const q = evaluateNbaQualityGate(r);
+    r.qualityOk = q.ok;
+    r.qualityRejectReasons = q.reasons;
+  }
   rows.sort((a, b) => b.ev - a.ev);
-  const good = rows.filter((r) => r.ev >= minEv * 100);
+  const good = rows.filter((r) => r.ev >= minEv * 100 && r.qualityOk);
+  const qualityRejectedHighEv = rows.filter((r) => r.ev >= minEv * 100 && !r.qualityOk).length;
   // 全量落盘（含负 EV 与所有方向），供复盘/门槛校准，零额外 API 消耗
   try {
     const fs2 = require("node:fs"), path2 = require("node:path");
@@ -212,7 +239,7 @@ async function main() {
     const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
     const at = new Date().toISOString();
     const file = path2.join(dir, `nba_${day}.jsonl`);
-    const summary = { type: "summary", at, sport: "nba", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, espnIntelLoaded: !!espn };
+    const summary = { type: "summary", at, sport: "nba", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, qualityRejectedHighEv, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, espnIntelLoaded: !!espn };
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("nba_scanned=" + rows.length + " candidates=" + good.length);
@@ -220,7 +247,7 @@ async function main() {
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
 }
 
-module.exports = { evaluateNbaSpread, scoreTeamInjury, NBA_SIGMA };
+module.exports = { evaluateNbaSpread, evaluateNbaQualityGate, DEFAULT_NBA_QUALITY_GATE, scoreTeamInjury, NBA_SIGMA };
 if (require.main === module) {
   main().catch((e) => { console.error("ERR " + e.message); process.exit(1); });
 }

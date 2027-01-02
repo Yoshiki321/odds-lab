@@ -135,6 +135,7 @@ async function main() {
     }
     const base = fetched.base;
     if (!base || !base.mgt) { bumpSkip("match_base_missing_mgt"); continue; }
+    if (VIRTUAL.test(String(base.tnjc || "")) || VIRTUAL.test(String(base.mhn || ""))) { bumpSkip("virtual_league"); continue; }
     const groups = ((base.playData && base.playData.length ? base.playData : base.hpsData) || []).flatMap((x) => x.hps || []);
     const names = {};
     for (const p of base.hpsPns || []) names[p.hpid] = p.hpn;

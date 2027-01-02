@@ -165,3 +165,47 @@ test("跨庄单场盘口拉取：0401038 限流退避重试恢复，0401013 会�
   assert.equal(expired.reason, "ky_session_expired_0401013");
   assert.equal(expiredCalls, 1);
 });
+
+test("10. fetchMatchBaseWithRetry 契约护栏：非函数入参立即抛 TypeError 且各扫描器调用签名一致", async () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const { fetchMatchBaseWithRetry } = require("./ky_sharp_scan.cjs");
+  await assert.rejects(
+    () => fetchMatchBaseWithRetry({ url: "bad" }, "5988098"),
+    (err) => err instanceof TypeError && /fetchOnce/.test(err.message)
+  );
+  for (const fn of ["ky_sharp_scan.cjs", "ky_ev_scan.cjs", "ky_nba_scan.cjs"]) {
+    const src = fs.readFileSync(path.join(__dirname, fn), "utf8");
+    const calls = [...src.matchAll(/(?<!function\s)fetchMatchBaseWithRetry\(([^\n]+)/g)];
+    assert.ok(calls.length >= 1, `${fn} should call fetchMatchBaseWithRetry`);
+    for (const m of calls) {
+      assert.match(m[1].trim(), /^(?:async\s*)?\(\)\s*=>/, `${fn} call site must pass closure: ${m[1].trim()}`);
+    }
+  }
+});
+
+test("11. match_crosswalk 变音符号与 2026-27 五大联赛球队对齐回归", () => {
+  const { alignMatch } = require("./match_crosswalk.cjs");
+  const t0 = Date.parse("2027-01-02T15:00:00Z");
+  const pool = [
+    { home: "Arsenal", away: "Ipswich Town", kickoffMs: t0 },
+    { home: "Rayo Vallecano", away: "Atlético Madrid", kickoffMs: t0 },
+    { home: "Atalanta BC", away: "Torino", kickoffMs: t0 },
+    { home: "Brest", away: "Paris Saint Germain", kickoffMs: t0 },
+    { home: "Levante", away: "Valencia", kickoffMs: t0 },
+  ];
+  assert.equal(alignMatch({ home: "阿森纳", away: "伊普斯维奇", kickoffMs: t0 }, pool).status, "matched");
+  assert.equal(alignMatch({ home: "巴列卡诺", away: "马德里竞技", kickoffMs: t0 }, pool).status, "matched");
+  assert.equal(alignMatch({ home: "亚特兰大", away: "都灵", kickoffMs: t0 }, pool).status, "matched");
+  assert.equal(alignMatch({ home: "布雷斯特", away: "巴黎圣日耳曼", kickoffMs: t0 }, pool).status, "matched");
+  assert.equal(alignMatch({ home: "莱万特", away: "瓦伦西亚", kickoffMs: t0 }, pool).status, "matched");
+});
+
+test("12. ky_nba_scan 质量门拦截深盘尾部与极端强弱悬殊", () => {
+  const { evaluateNbaQualityGate } = require("./ky_nba_scan.cjs");
+  const deep = evaluateNbaQualityGate({ line: -11.5, pHomeMl: 0.852 });
+  assert.equal(deep.ok, false);
+  assert.ok(deep.reasons.length === 2);
+  const normal = evaluateNbaQualityGate({ line: 6.5, pHomeMl: 0.2582 });
+  assert.equal(normal.ok, true);
+});
