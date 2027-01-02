@@ -84,5 +84,19 @@ class AlgorithmAudit(unittest.TestCase):
         self.assertIn("2025-26", rep_no_alt["seasonBreakdown"])
 
 
+
+    def test_espn_multi_day_and_nba_enricher_zero_leakage(self):
+        import enrich_nba_wide
+        import fetch_espn_intel
+        from datetime import datetime, timezone
+
+        # NBA 默认应抓 2 天（今日+明日）避免 07:00/21:30 仅拿到前一日 STATUS_FINAL
+        dates = fetch_espn_intel.build_target_dates(
+            "nba", now_utc=datetime(2027, 1, 2, 13, 39, tzinfo=timezone.utc)
+        )
+        self.assertEqual(dates, ["20270102", "20270103"])
+        enrich_nba_wide.self_test()
+
+
 if __name__ == "__main__":
     unittest.main()

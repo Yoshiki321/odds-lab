@@ -209,3 +209,67 @@ test("12. ky_nba_scan 质量门拦截深盘尾部与极端强弱悬殊", () => {
   const normal = evaluateNbaQualityGate({ line: 6.5, pHomeMl: 0.2582 });
   assert.equal(normal.ok, true);
 });
+
+test("13. ky_nba_scan ESPN 伤停匹配：零前视泄漏拦截 + event_pregame/team_recent_pregame 分级", () => {
+  const { lookupNbaMatchInjury } = require("./ky_nba_scan.cjs");
+  const kickoffMs = Date.parse("2027-01-03T01:00:00Z");
+
+  // 1) 赛后抓取的 ESPN 文档必须被拒绝（零前视泄漏）
+  const postDoc = {
+    fetchedAtUtc: "2027-01-03T04:00:00Z",
+    events: [{
+      kickoffUtc: "2027-01-03T01:00:00Z",
+      status: "STATUS_FINAL",
+      home: "Oklahoma City Thunder",
+      away: "Utah Jazz",
+      injuries: [
+        { team: "Oklahoma City Thunder", players: [{ status: "Out" }] },
+        { team: "Utah Jazz", players: [{ status: "Out" }, { status: "Out" }] },
+      ],
+    }],
+  };
+  const rejected = lookupNbaMatchInjury({ home: "俄克拉荷马城雷霆", away: "犹他爵士", kickoffMs }, [postDoc]);
+  assert.equal(rejected.injurySource, "none");
+  assert.equal(rejected.injuryDiff, null);
+
+  // 2) 赛前精确赛事匹配
+  const preDoc = {
+    fetchedAtUtc: "2027-01-02T23:00:00Z",
+    events: [{
+      kickoffUtc: "2027-01-03T01:00:00Z",
+      status: "STATUS_SCHEDULED",
+      home: "Oklahoma City Thunder",
+      away: "Utah Jazz",
+      injuries: [
+        { team: "Oklahoma City Thunder", players: [{ status: "Out" }, { status: "Day-To-Day" }] },
+        { team: "Utah Jazz", players: [{ status: "Out" }, { status: "Out" }, { status: "Doubtful" }] },
+      ],
+    }],
+  };
+  const hit = lookupNbaMatchInjury({ home: "俄克拉荷马城雷霆", away: "犹他爵士", kickoffMs }, [preDoc]);
+  assert.equal(hit.injurySource, "event_pregame");
+  assert.equal(hit.homeInjuryScore, 1.3);
+  assert.equal(hit.awayInjuryScore, 2.7);
+  assert.equal(hit.injuryDiff, 1.4);
+  assert.equal(hit.homeOutCount, 1);
+  assert.equal(hit.awayOutCount, 2);
+
+  // 3) 36h 内球队级赛前快照回退
+  const prevNightDoc = {
+    fetchedAtUtc: "2027-01-02T13:39:07Z",
+    events: [{
+      kickoffUtc: "2027-01-01T22:00:00Z",
+      status: "STATUS_FINAL",
+      home: "Washington Wizards",
+      away: "San Antonio Spurs",
+      injuries: [
+        { team: "San Antonio Spurs", players: [{ status: "Out" }, { status: "Day-To-Day" }] },
+      ],
+    }],
+  };
+  const fallback = lookupNbaMatchInjury({ home: "圣安东尼奥马刺", away: "犹他爵士", kickoffMs }, [prevNightDoc]);
+  assert.equal(fallback.injurySource, "team_recent_pregame");
+  assert.equal(fallback.homeInjuryScore, 1.3);
+  assert.equal(fallback.awayInjuryScore, null);
+  assert.equal(fallback.injuryDiff, null);
+});

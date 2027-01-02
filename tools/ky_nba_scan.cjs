@@ -18,6 +18,7 @@ const auth = require("./ky_api_auth.cjs");
 const { devigPower, nbaMuFromMoneyline, nbaSpreadProbs, calcThreeStateEV } = require("./pricing.cjs");
 const { parseKaiyunLine } = require("./weekly_audit.cjs");
 const { fetchMatchBaseWithRetry } = require("./ky_sharp_scan.cjs");
+const { teamMatch } = require("./match_crosswalk.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const FREE_DIR = path.join(ROOT, "data", "free_sources");
@@ -83,17 +84,22 @@ function unwrap(t) {
   return j;
 }
 
-/** 读取当日或前一日 ESPN NBA 伤停情报（免费免 Key，缺失时优雅降级为 null） */
-function loadLatestEspnNbaIntel() {
-  if (!fs.existsSync(FREE_DIR)) return null;
+/** 读取最近 3 份 ESPN NBA 伤停情报（按时间倒序，免费免 Key，缺失时降级为空数组） */
+function loadRecentEspnNbaIntel(maxFiles = 3) {
+  if (!fs.existsSync(FREE_DIR)) return [];
   const files = fs.readdirSync(FREE_DIR)
     .filter((f) => /^espn_nba_\d{8}\.json$/.test(f))
     .sort()
-    .reverse();
-  if (!files.length) return null;
-  try {
-    return JSON.parse(fs.readFileSync(path.join(FREE_DIR, files[0]), "utf8"));
-  } catch { return null; }
+    .reverse()
+    .slice(0, maxFiles);
+  const docs = [];
+  for (const f of files) {
+    try {
+      const doc = JSON.parse(fs.readFileSync(path.join(FREE_DIR, f), "utf8"));
+      if (doc && Array.isArray(doc.events)) docs.push(doc);
+    } catch {}
+  }
+  return docs;
 }
 
 /** 计算单队伤停加权分：Out=1.0, Doubtful=0.7, Questionable/Day-To-Day=0.3 */
@@ -107,6 +113,97 @@ function scoreTeamInjury(players) {
     else if (st.includes("questionable") || st.includes("day-to-day")) score += 0.3;
   }
   return +score.toFixed(2);
+}
+
+function countOutPlayers(players) {
+  if (!Array.isArray(players)) return 0;
+  return players.filter((p) => String(p.status || "").toLowerCase().includes("out")).length;
+}
+
+/**
+ * 严格零前视泄漏的 ESPN NBA 伤停匹配（仅观测落盘，不修改未验证模型的 EV）：
+ *  1) 仅允许 fetchedAtUtc < match.kickoffMs 的赛前快照参与匹配；
+ *  2) 优先按主客队 + 开赛时间差 <= 30min 精确命中未完赛赛事（injurySource="event_pregame"）；
+ *  3) 否则降级查找 36 小时内各队最新赛前伤停快照（injurySource="team_recent_pregame"）。
+ */
+function lookupNbaMatchInjury(match, espnDocs) {
+  const empty = {
+    homeInjuryScore: null,
+    awayInjuryScore: null,
+    injuryDiff: null,
+    homeOutCount: null,
+    awayOutCount: null,
+    injurySource: "none",
+    injuryFetchedAtUtc: null,
+  };
+  const docs = Array.isArray(espnDocs) ? espnDocs : (espnDocs ? [espnDocs] : []);
+  if (!docs.length || !match || !Number.isFinite(match.kickoffMs)) return empty;
+
+  const kickoffMs = match.kickoffMs;
+  const maxEventDiffMs = 30 * 60_000;
+  const maxTeamAgeMs = 36 * 3600_000;
+
+  // 按抓取时间从新到旧排序，确保命中最新赛前信息
+  const validDocs = docs
+    .map((d) => ({ doc: d, fetchedMs: Date.parse(d && d.fetchedAtUtc) }))
+    .filter((x) => Number.isFinite(x.fetchedMs) && x.fetchedMs < kickoffMs)
+    .sort((a, b) => b.fetchedMs - a.fetchedMs);
+  if (!validDocs.length) return empty;
+
+  // 1) 精确赛事级赛前匹配
+  for (const { doc } of validDocs) {
+    for (const ev of doc.events || []) {
+      const evK = Date.parse(ev.kickoffUtc);
+      if (!Number.isFinite(evK) || Math.abs(evK - kickoffMs) > maxEventDiffMs) continue;
+      if (String(ev.status || "").toUpperCase() === "STATUS_FINAL") continue;
+      if (teamMatch(match.home, ev.home) && teamMatch(match.away, ev.away)) {
+        const injList = Array.isArray(ev.injuries) ? ev.injuries : [];
+        const hBlk = injList.find((x) => teamMatch(match.home, x.team));
+        const aBlk = injList.find((x) => teamMatch(match.away, x.team));
+        const hScore = scoreTeamInjury(hBlk && hBlk.players);
+        const aScore = scoreTeamInjury(aBlk && aBlk.players);
+        return {
+          homeInjuryScore: hScore,
+          awayInjuryScore: aScore,
+          injuryDiff: +(aScore - hScore).toFixed(2),
+          homeOutCount: countOutPlayers(hBlk && hBlk.players),
+          awayOutCount: countOutPlayers(aBlk && aBlk.players),
+          injurySource: "event_pregame",
+          injuryFetchedAtUtc: doc.fetchedAtUtc,
+        };
+      }
+    }
+  }
+
+  // 2) 球队级 36h 内最近赛前伤停回退（例如 07:00 BJ 抓到前一日赛果附带的伤停名单）
+  let hRec = null;
+  let aRec = null;
+  for (const { doc, fetchedMs } of validDocs) {
+    if (kickoffMs - fetchedMs > maxTeamAgeMs) continue;
+    for (const ev of doc.events || []) {
+      for (const blk of ev.injuries || []) {
+        if (!hRec && teamMatch(match.home, blk.team)) {
+          hRec = { score: scoreTeamInjury(blk.players), out: countOutPlayers(blk.players), fetchedAtUtc: doc.fetchedAtUtc };
+        }
+        if (!aRec && teamMatch(match.away, blk.team)) {
+          aRec = { score: scoreTeamInjury(blk.players), out: countOutPlayers(blk.players), fetchedAtUtc: doc.fetchedAtUtc };
+        }
+      }
+    }
+    if (hRec && aRec) break;
+  }
+  if (!hRec && !aRec) return empty;
+  const hScore = hRec ? hRec.score : null;
+  const aScore = aRec ? aRec.score : null;
+  return {
+    homeInjuryScore: hScore,
+    awayInjuryScore: aScore,
+    injuryDiff: (hScore !== null && aScore !== null) ? +(aScore - hScore).toFixed(2) : null,
+    homeOutCount: hRec ? hRec.out : null,
+    awayOutCount: aRec ? aRec.out : null,
+    injurySource: "team_recent_pregame",
+    injuryFetchedAtUtc: (hRec && hRec.fetchedAtUtc) || (aRec && aRec.fetchedAtUtc) || null,
+  };
 }
 
 /** 纯函数：根据独赢赔率与让分盘计算 NBA 主/客双侧精确 EV */
@@ -149,7 +246,7 @@ async function main() {
     return NBA_LEAGUE.test(lg);
   }).sort((a, b) => Number(a.mgt) - Number(b.mgt));
 
-  const espn = loadLatestEspnNbaIntel();
+  const espnDocs = loadRecentEspnNbaIntel(3);
   const t2 = c.templates.getMatchBaseInfoByOddsPB;
   const rows = [];
   const skipStats = {};
@@ -196,6 +293,7 @@ async function main() {
     const totalLine = ouGrp && ouGrp.hl ? parseKaiyunLine(ouGrp.hl.hv) : null;
     const lgName = String(base.tnjc || leagues.get(String(m.tid)) || "NBA");
     const kickoff = new Date(Number(m.mgt) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+    const inj = lookupNbaMatchInjury({ home: m.mhn, away: m.man, kickoffMs: Number(m.mgt) }, espnDocs);
 
     for (const [sideLabel, sideKey, oddsVal] of [["主", "home", spH], ["客", "away", spA]]) {
       const s = evalRes[sideKey];
@@ -218,7 +316,14 @@ async function main() {
         pWin: s.pWin,
         pPush: s.pPush,
         ev: s.ev,
-        espnIntelLoaded: !!espn,
+        espnIntelLoaded: espnDocs.length > 0,
+        homeInjuryScore: inj.homeInjuryScore,
+        awayInjuryScore: inj.awayInjuryScore,
+        injuryDiff: inj.injuryDiff,
+        homeOutCount: inj.homeOutCount,
+        awayOutCount: inj.awayOutCount,
+        injurySource: inj.injurySource,
+        injuryFetchedAtUtc: inj.injuryFetchedAtUtc,
       });
     }
   }
@@ -239,7 +344,9 @@ async function main() {
     const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
     const at = new Date().toISOString();
     const file = path2.join(dir, `nba_${day}.jsonl`);
-    const summary = { type: "summary", at, sport: "nba", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, qualityRejectedHighEv, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, espnIntelLoaded: !!espn };
+    const injuryEventPregameOffers = rows.filter((r) => r.injurySource === "event_pregame").length;
+    const injuryTeamRecentOffers = rows.filter((r) => r.injurySource === "team_recent_pregame").length;
+    const summary = { type: "summary", at, sport: "nba", hours, minEv, totalFuture: targetMatches.length, scanned: rows.length, candidates: good.length, qualityRejectedHighEv, skipped: Object.values(skipStats).reduce((a, b) => a + b, 0), skipStats, retriesSucceeded, sessionExpiredAborted, espnIntelLoaded: espnDocs.length > 0, injuryEventPregameOffers, injuryTeamRecentOffers };
     fs2.appendFileSync(file, [summary, ...rows.map((r) => ({ type: "offer", at, hours, ...r }))].map((x) => JSON.stringify(x)).join("\n") + "\n", "utf8");
   } catch {}
   console.log("nba_scanned=" + rows.length + " candidates=" + good.length);
@@ -247,7 +354,7 @@ async function main() {
   if (!good.length) for (const r of rows.slice(0, 5)) console.log("best_negative " + JSON.stringify(r));
 }
 
-module.exports = { evaluateNbaSpread, evaluateNbaQualityGate, DEFAULT_NBA_QUALITY_GATE, scoreTeamInjury, NBA_SIGMA };
+module.exports = { evaluateNbaSpread, evaluateNbaQualityGate, DEFAULT_NBA_QUALITY_GATE, scoreTeamInjury, lookupNbaMatchInjury, loadRecentEspnNbaIntel, NBA_SIGMA };
 if (require.main === module) {
   main().catch((e) => { console.error("ERR " + e.message); process.exit(1); });
 }

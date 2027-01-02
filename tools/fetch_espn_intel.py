@@ -18,7 +18,7 @@ import json
 import os
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 BASE = "https://site.api.espn.com/apis/site/v2/sports"
@@ -69,14 +69,30 @@ def extract_rosters(summary: dict):
     return out
 
 
-def fetch_board(sport: str, league: str, date_yyyymmdd: str = "", with_summary: bool = True, max_events: int = 15):
-    sport_path = "basketball/nba" if sport == "nba" else f"soccer/{league}"
-    url = f"{BASE}/{sport_path}/scoreboard"
+def build_target_dates(sport: str, date_yyyymmdd: str = "", days_ahead: int = 0, now_utc=None):
     if date_yyyymmdd:
-        url += f"?dates={date_yyyymmdd}"
-    board = get_json(url)
+        return [date_yyyymmdd]
+    now = now_utc or datetime.now(timezone.utc)
+    n_days = days_ahead if days_ahead > 0 else (2 if sport == "nba" else 1)
+    return [(now + timedelta(days=i)).strftime("%Y%m%d") for i in range(n_days)]
+
+
+def fetch_board(sport: str, league: str, date_yyyymmdd: str = "", with_summary: bool = True, max_events: int = 20, days_ahead: int = 0):
+    sport_path = "basketball/nba" if sport == "nba" else f"soccer/{league}"
+    dates = build_target_dates(sport, date_yyyymmdd=date_yyyymmdd, days_ahead=days_ahead)
+    raw_events = []
+    seen_ids = set()
+    for d_str in dates:
+        url = f"{BASE}/{sport_path}/scoreboard?dates={d_str}"
+        board = get_json(url)
+        for ev in (board.get("events") or []):
+            eid = str(ev.get("id") or "")
+            if not eid or eid in seen_ids:
+                continue
+            seen_ids.add(eid)
+            raw_events.append(ev)
     events = []
-    for ev in (board.get("events") or [])[:max_events]:
+    for ev in raw_events[:max_events]:
         comp = (ev.get("competitions") or [{}])[0]
         competitors = comp.get("competitors") or []
         home = next((c for c in competitors if c.get("homeAway") == "home"), {})
@@ -105,6 +121,7 @@ def fetch_board(sport: str, league: str, date_yyyymmdd: str = "", with_summary: 
         "sport": sport,
         "league": "nba" if sport == "nba" else league,
         "fetchedAtUtc": datetime.now(timezone.utc).isoformat(),
+        "datesFetched": dates,
         "count": len(events),
         "events": events,
     }
@@ -116,10 +133,11 @@ def main():
     ap.add_argument("--league", default="eng.1", help="足球联赛代码（如 eng.1, esp.1, ita.1, ger.1, fra.1, uefa.champions）")
     ap.add_argument("--date", default="", help="可选日期 YYYYMMDD")
     ap.add_argument("--no-summary", action="store_true", help="只抓赛程不拉单场详情")
-    ap.add_argument("--max-events", type=int, default=12)
+    ap.add_argument("--max-events", type=int, default=20)
+    ap.add_argument("--days-ahead", type=int, default=0, help="抓取未来天数（默认 NBA=2 天覆盖今日+明日赛前，足球=1 天）")
     args = ap.parse_args()
 
-    res = fetch_board(args.sport, args.league, args.date, with_summary=not args.no_summary, max_events=args.max_events)
+    res = fetch_board(args.sport, args.league, args.date, with_summary=not args.no_summary, max_events=args.max_events, days_ahead=args.days_ahead)
     out_dir = os.path.join("data", "free_sources")
     os.makedirs(out_dir, exist_ok=True)
     tag = "nba" if args.sport == "nba" else args.league.replace(".", "_")
