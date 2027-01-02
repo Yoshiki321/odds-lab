@@ -1,31 +1,25 @@
 {
-  "at": "2027-01-02T08:09:07.550Z",
-  "atBJ": "2027-01-02 16:09:07",
-  "events48h": 109,
-  "dueStages": 6,
+  "at": "2027-01-02T08:39:04.690Z",
+  "atBJ": "2027-01-02 16:39:04",
+  "events48h": 108,
+  "dueStages": 3,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 3308,
-      "stages": 6,
-      "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 2194,
+      "ms": 2776,
+      "stages": 3,
       "err": null
     }
   ],
   "nextEvent": {
-    "sport": "nba",
-    "source": "data/odds/_latest",
-    "mid": "2043888",
-    "league": "澳篮联",
-    "home": "阿德莱德",
-    "away": "墨凤凰",
-    "kickoffMs": 1798878600000,
-    "key": "nba|阿德莱德|墨凤凰|29981310"
+    "sport": "football",
+    "source": "data/today",
+    "mid": "2043842",
+    "league": "澳超",
+    "home": "悉尼FC",
+    "away": "布里斯班",
+    "kickoffMs": 1798879200000,
+    "key": "football|悉尼fc|布里斯班|29981320"
   }
 }
