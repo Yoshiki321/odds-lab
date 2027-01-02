@@ -139,10 +139,10 @@ async function main() {
 
   for (let idx = 0; idx < targetMatches.length; idx++) {
     const m = targetMatches[idx];
-    const fetched = await fetchMatchBaseWithRetry(t2, m.mid, {
-      postFn: post,
-      firstRequest: idx === 0,
-    });
+    const fetched = await fetchMatchBaseWithRetry(async () => {
+      const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
+      return post(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers);
+    }, { maxTries: 3, baseDelayMs: 700, jitterMs: 400 });
     if (fetched.attempts > 1 && fetched.ok) retriesSucceeded++;
     if (!fetched.ok) {
       bumpSkip(fetched.reason || "match_base_empty");

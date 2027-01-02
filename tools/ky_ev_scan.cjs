@@ -115,16 +115,15 @@ async function main() {
   const skipStats = {};
   let retriesSucceeded = 0;
   let sessionExpiredAborted = false;
-  let reqCount = 0;
   const bumpSkip = (r) => { skipStats[r] = (skipStats[r] || 0) + 1; };
   const targetMatches = fut.slice(0, 200);
   for (const m of targetMatches) {
     const league = String(m.tnjc || "");
     if (VIRTUAL.test(league) || VIRTUAL.test(String(m.mhn || ""))) continue;
-    const fetched = await fetchMatchBaseWithRetry(t2, m.mid, {
-      postFn: post,
-      firstRequest: reqCount++ === 0,
-    });
+    const fetched = await fetchMatchBaseWithRetry(async () => {
+      const body = Object.assign(JSON.parse(t2.post || "{}"), { mid: m.mid });
+      return post(t2.url.replace(/t=\d+/, "t=" + Date.now()), body, t2.headers);
+    }, { maxTries: 3, baseDelayMs: 700, jitterMs: 400 });
     if (fetched.attempts > 1 && fetched.ok) retriesSucceeded++;
     if (!fetched.ok) {
       bumpSkip(fetched.reason || "match_base_empty");
