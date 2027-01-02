@@ -1,9 +1,25 @@
 {
-  "at": "2027-01-02T11:54:01.886Z",
-  "atBJ": "2027-01-02 19:54:01",
+  "at": "2027-01-02T12:10:53.285Z",
+  "atBJ": "2027-01-02 20:10:53",
   "events48h": 105,
-  "dueStages": 0,
-  "actions": [],
+  "dueStages": 15,
+  "actions": [
+    {
+      "action": "scrape_odds",
+      "ok": true,
+      "ms": 2795,
+      "stages": 15,
+      "err": null
+    },
+    {
+      "action": "shadow_model",
+      "sport": "football",
+      "ok": true,
+      "signals": 72,
+      "skipped": null,
+      "ms": 108391
+    }
+  ],
   "nextEvent": {
     "sport": "football",
     "source": "football-data-fixtures",
