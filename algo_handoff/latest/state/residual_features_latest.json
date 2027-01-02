@@ -1,102 +1,22 @@
 {
-  "at": "2027-01-02T07:56:23.124Z",
-  "atBJ": "2027-01-02 15:56:23",
+  "at": "2027-01-02T10:55:48.345Z",
+  "atBJ": "2027-01-02 18:55:48",
   "task": "residual-features",
-  "now": 1798876582814,
+  "now": 1798887348036,
   "nowNote": "real-now",
   "dryRun": false,
   "eventsOut": null,
   "out": "C:\\zs\\odds-lab\\data\\experiment_survival_100\\runtime\\residual_features.json",
   "counts": {
-    "summaries": 1,
+    "summaries": 0,
     "sharpEntries": 9,
-    "edgeGroups": 5,
-    "paired": 4,
-    "emitted": 4,
-    "skipped": {
-      "outside_window": 1
-    },
-    "skipExamples": {
-      "outside_window": [
-        {
-          "mid": "5952102"
-        }
-      ]
-    }
+    "edgeGroups": 0,
+    "paired": 0,
+    "emitted": 0,
+    "skipped": {},
+    "skipExamples": {}
   },
-  "events": [
-    {
-      "mid": "5952105",
-      "leagueCode": "E0",
-      "date": "2027-01-02",
-      "kickoffMs": 1798893000000,
-      "asOfMs": 1798876579447,
-      "line": -0.75,
-      "h_id": "E0:Brighton",
-      "a_id": "E0:Man United",
-      "home": "Brighton and Hove Albion",
-      "away": "Manchester United",
-      "sharpBook": "consensus(pinnacle+matchbook)",
-      "sharpSourceKey": "soccer_epl:h2h,spreads",
-      "sharpFetchedAtMs": 1798876576176,
-      "softScanAtMs": 1798876579447,
-      "scanSummaryAt": "2027-01-02T07:56:19.447Z"
-    },
-    {
-      "mid": "5915490",
-      "leagueCode": "I1",
-      "date": "2027-01-02",
-      "kickoffMs": 1798898400000,
-      "asOfMs": 1798876579447,
-      "line": 0.5,
-      "h_id": "I1:Fiorentina",
-      "a_id": "I1:Lazio",
-      "home": "Fiorentina",
-      "away": "Lazio",
-      "sharpBook": "consensus(pinnacle+matchbook)",
-      "sharpSourceKey": "soccer_italy_serie_a:h2h,spreads",
-      "sharpFetchedAtMs": 1798876576176,
-      "softScanAtMs": 1798876579447,
-      "scanSummaryAt": "2027-01-02T07:56:19.447Z"
-    },
-    {
-      "mid": "5952109",
-      "leagueCode": "E0",
-      "date": "2027-01-02",
-      "kickoffMs": 1798902000000,
-      "asOfMs": 1798876579447,
-      "line": -1,
-      "h_id": "E0:Brentford",
-      "a_id": "E0:Crystal Palace",
-      "home": "Brentford",
-      "away": "Crystal Palace",
-      "sharpBook": "consensus(pinnacle+matchbook)",
-      "sharpSourceKey": "soccer_epl:h2h,spreads",
-      "sharpFetchedAtMs": 1798876576176,
-      "softScanAtMs": 1798876579447,
-      "scanSummaryAt": "2027-01-02T07:56:19.447Z"
-    },
-    {
-      "mid": "5952113",
-      "leagueCode": "E0",
-      "date": "2027-01-02",
-      "kickoffMs": 1798902000000,
-      "asOfMs": 1798876579447,
-      "line": -0.5,
-      "h_id": "E0:Nott'm Forest",
-      "a_id": "E0:Fulham",
-      "home": "Nottingham Forest",
-      "away": "Fulham",
-      "sharpBook": "consensus(pinnacle+matchbook)",
-      "sharpSourceKey": "soccer_epl:h2h,spreads",
-      "sharpFetchedAtMs": 1798876576176,
-      "softScanAtMs": 1798876579447,
-      "scanSummaryAt": "2027-01-02T07:56:19.447Z"
-    }
-  ],
-  "pythonOk": true,
-  "pythonMs": 3905,
-  "freshCount": 4,
-  "finalFeatureCount": 4,
-  "outputBytes": 1022
+  "events": [],
+  "noop": true,
+  "reason": "没有同时点同线且通过全部校验的赛前报价，保留现有特征文件不变"
 }

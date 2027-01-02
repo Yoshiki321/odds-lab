@@ -1,7 +1,5 @@
 {
   "done": {
-    "nba|毕尔巴鄂|列伊达|29977500|T-6h": 1798628401010,
-    "nba|卢戈|拉科|29977500|T-6h": 1798628401010,
     "nba|埃菲斯|巴萨|29977530|T-6h": 1798630200964,
     "nba|不伦瑞克|汉堡|29977530|T-6h": 1798630200964,
     "nba|赫罗纳|安道尔bc|29977590|T-6h": 1798633801037,
@@ -478,11 +476,21 @@
     "football|vallecano|athmadrid|29981580|T-3h": 1798884541965,
     "football|eibar|sociedadb|29981580|T-3h": 1798884541965,
     "football|卡利亚里|热那亚|29981490|T-1h": 1798886341940,
-    "football|cagliari|genoa|29981490|T-1h": 1798886341940
+    "football|cagliari|genoa|29981490|T-1h": 1798886341940,
+    "football|卡利亚里|热那亚|29981490|T-30m": 1798888141952,
+    "football|佛罗伦萨|拉齐奥|29981640|T-3h": 1798888141952,
+    "football|都灵|威尼斯|29981640|T-3h": 1798888141952,
+    "football|罗马|弗洛西诺|29981820|T-6h": 1798888141952,
+    "football|cagliari|genoa|29981490|T-30m": 1798888141952,
+    "football|fiorentina|lazio|29981640|T-3h": 1798888141952,
+    "football|torino|venezia|29981640|T-3h": 1798888141952,
+    "football|roma|frosinone|29981820|T-6h": 1798888141952,
+    "nba|拜仁|乌尔姆|29981640|T-3h": 1798888141952,
+    "nba|奥布拉多|巴伦西亚|29981820|T-6h": 1798888141952
   },
-  "lastSharpAttempt": 1798876441747,
+  "lastSharpAttempt": 1798887241873,
   "lastInjury": 1798885441829,
-  "lastModelShadow": 1798883641819,
-  "updatedAt": 1798886341940,
-  "lastResidualFeatures": 1798876441747
+  "lastModelShadow": 1798887241873,
+  "updatedAt": 1798888141952,
+  "lastResidualFeatures": 1798887241873
 }
