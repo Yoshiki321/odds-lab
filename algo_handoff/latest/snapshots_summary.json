@@ -1,19 +1,19 @@
 {
-  "generatedAt": "2027-01-02T11:21:15.296Z",
+  "generatedAt": "2027-01-02T11:51:15.319Z",
   "source": "C:/zs/odds-lab/data/experiment_survival_100/snapshots/_state.json",
   "counts": {
-    "seen": 3347,
-    "mainOk": 3280,
-    "closingOk": 3049,
-    "auxOk": 3285,
+    "seen": 3356,
+    "mainOk": 3289,
+    "closingOk": 3052,
+    "auxOk": 3294,
     "missing": 184,
-    "firstSeen": 6325
+    "firstSeen": 6330
   },
   "heartbeat": {
-    "at": "2027-01-02 19:20:57",
-    "atMs": 1798888857018,
-    "dueCount": 1,
-    "clockOffsetMs": -456
+    "at": "2027-01-02 19:50:37",
+    "atMs": 1798890636749,
+    "dueCount": 3,
+    "clockOffsetMs": -519
   },
   "authError": null,
   "lastNetworkError": null
