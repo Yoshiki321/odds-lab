@@ -1,22 +1,21 @@
 {
-  "at": "2027-01-02T14:09:02.278Z",
-  "atBJ": "2027-01-02 22:09:02",
+  "at": "2027-01-02T14:39:02.190Z",
+  "atBJ": "2027-01-02 22:39:02",
   "sports": {
     "football": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-02T14:09:03.251Z",
+        "checkedAt": "2027-01-02T14:39:02.985Z",
         "action": "HOLD",
         "reasons": [
-          "存在在途或未确认记录，先核账",
           "对应模型未通过样本外验证",
           "模型时间无效或过期",
           "窗口内无匹配特征"
         ],
         "ledger": {
-          "settled": 45,
-          "open": 1,
-          "openRisk": 5,
+          "settled": 46,
+          "open": 0,
+          "openRisk": 0,
           "dailyStake": 5
         },
         "snapshotOnly": {
@@ -37,17 +36,16 @@
     "nba": {
       "ok": true,
       "report": {
-        "checkedAt": "2027-01-02T14:09:03.977Z",
+        "checkedAt": "2027-01-02T14:39:03.578Z",
         "action": "HOLD",
         "reasons": [
-          "存在在途或未确认记录，先核账",
           "对应模型缺失或损坏",
           "窗口内无匹配特征"
         ],
         "ledger": {
-          "settled": 45,
-          "open": 1,
-          "openRisk": 5,
+          "settled": 46,
+          "open": 0,
+          "openRisk": 0,
           "dailyStake": 5
         },
         "snapshotOnly": {

@@ -1,37 +1,23 @@
 {
-  "at": "2027-01-02T13:54:05.193Z",
-  "atBJ": "2027-01-02 21:54:05",
-  "mode": "sharp",
+  "at": "2027-01-02T14:24:05.012Z",
+  "atBJ": "2027-01-02 22:24:05",
+  "mode": "model",
   "sport": "football",
-  "signals": 0,
-  "skipped": "今日已用 16 点，达到每日预算 12.8 点",
-  "quota": {
-    "probe": {
-      "ok": true,
-      "status": 200,
-      "remaining": 480,
-      "used": 20,
-      "lastCost": 0,
-      "reason": null
+  "signals": 73,
+  "skipped": null,
+  "quota": null,
+  "funding": {
+    "riskLoaded": true,
+    "singleMin": 5,
+    "cap": 12,
+    "balance": 127.75,
+    "sized": 0,
+    "rejected": 37,
+    "reasons": {
+      "资金分配拒绝": 37
     },
-    "remaining": 480,
-    "source": "实时(0 扣点探测)",
-    "plan": {
-      "known": true,
-      "remaining": 480,
-      "reserve": 96,
-      "usable": 384,
-      "avgDailyUsed": 3.71,
-      "avgCostPerRun": 1.8,
-      "projectedDays": 129.4,
-      "horizonDays": 30,
-      "dailyCreditBudget": 12.8,
-      "maxPaidRunsPerDay": 4,
-      "stopPaidRequests": false
-    },
-    "paidRunsToday": 2,
-    "usedToday": 16,
-    "avgCost": 1.8
+    "errors": []
   },
-  "funding": null
+  "scannerOk": true,
+  "scannerMs": 117284
 }
