@@ -1,6 +1,5 @@
 {
   "done": {
-    "nba|赫罗纳|安道尔bc|29977590|T-6h": 1798633801037,
     "nba|阿斯维尔|奥林匹亚|29977620|T-6h": 1798635600995,
     "nba|拜仁|贝西克塔|29977620|T-6h": 1798635600995,
     "nba|波恩|哈根|29977620|T-6h": 1798635600995,
@@ -512,11 +511,19 @@
     "football|sunderland|hull|29981700|T-3h": 1798891742067,
     "football|vallecano|athmadrid|29981580|T-1h": 1798891742067,
     "football|eibar|sociedadb|29981580|T-1h": 1798891742067,
-    "nba|黄蜂|骑士|29981880|T-6h": 1798891742067
+    "nba|黄蜂|骑士|29981880|T-6h": 1798891742067,
+    "football|莱万特|巴伦西亚|29981715|T-3h": 1798892641866,
+    "football|brighton|manunited|29981550|T-10m": 1798892641866,
+    "football|levante|valencia|29981715|T-3h": 1798892641866,
+    "football|girona|sabadell|29981715|T-3h": 1798892641866,
+    "football|巴列卡诺|马竞|29981580|T-30m": 1798893541984,
+    "football|vallecano|athmadrid|29981580|T-30m": 1798893541984,
+    "football|eibar|sociedadb|29981580|T-30m": 1798893541984,
+    "nba|马拉加|毕尔巴鄂|29981910|T-6h": 1798893541984
   },
   "lastSharpAttempt": 1798887241873,
-  "lastInjury": 1798889041880,
+  "lastInjury": 1798893541984,
   "lastModelShadow": 1798891742067,
-  "updatedAt": 1798891742067,
+  "updatedAt": 1798893541984,
   "lastResidualFeatures": 1798887241873
 }

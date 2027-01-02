@@ -1,33 +1,31 @@
 {
-  "at": "2027-01-02T12:10:53.285Z",
-  "atBJ": "2027-01-02 20:10:53",
-  "events48h": 105,
-  "dueStages": 15,
+  "at": "2027-01-02T12:39:07.123Z",
+  "atBJ": "2027-01-02 20:39:07",
+  "events48h": 104,
+  "dueStages": 4,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2795,
-      "stages": 15,
+      "ms": 2658,
+      "stages": 4,
       "err": null
     },
     {
-      "action": "shadow_model",
-      "sport": "football",
+      "action": "fetch_nba_injury",
       "ok": true,
-      "signals": 72,
-      "skipped": null,
-      "ms": 108391
+      "ms": 2430,
+      "err": null
     }
   ],
   "nextEvent": {
     "sport": "football",
-    "source": "football-data-fixtures",
-    "mid": "",
-    "league": "E0",
-    "home": "Brighton",
-    "away": "Man United",
-    "kickoffMs": 1798893000000,
-    "key": "football|brighton|manunited|29981550"
+    "source": "data/today",
+    "mid": "2043844",
+    "league": "西甲",
+    "home": "巴列卡诺",
+    "away": "马竞",
+    "kickoffMs": 1798894800000,
+    "key": "football|巴列卡诺|马竞|29981580"
   }
 }
