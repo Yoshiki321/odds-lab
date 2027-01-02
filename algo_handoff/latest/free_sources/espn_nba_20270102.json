@@ -2,18 +2,18 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-01T23:54:04.091780+00:00",
+  "fetchedAtUtc": "2027-01-02T00:54:05.745420+00:00",
   "count": 6,
   "events": [
     {
       "eventId": "401910235",
       "name": "San Antonio Spurs at Washington Wizards",
       "kickoffUtc": "2027-01-01T22:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Washington Wizards",
       "away": "San Antonio Spurs",
-      "homeScore": "76",
-      "awayScore": "103",
+      "homeScore": "101",
+      "awayScore": "120",
       "injuries": [
         {
           "team": "Washington Wizards",
@@ -93,11 +93,11 @@
       "eventId": "401910236",
       "name": "Orlando Magic at Detroit Pistons",
       "kickoffUtc": "2027-01-02T00:30Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Detroit Pistons",
       "away": "Orlando Magic",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "18",
+      "awayScore": "16",
       "injuries": [
         {
           "team": "Detroit Pistons",
@@ -171,11 +171,11 @@
       "eventId": "401910237",
       "name": "LA Clippers at Toronto Raptors",
       "kickoffUtc": "2027-01-02T00:30Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Toronto Raptors",
       "away": "LA Clippers",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "13",
+      "awayScore": "11",
       "injuries": [
         {
           "team": "Toronto Raptors",
@@ -317,18 +317,12 @@
       "injuries": [
         {
           "team": "Houston Rockets",
-          "count": 3,
+          "count": 2,
           "players": [
             {
               "name": "Marcus Smart",
               "position": "G",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Tari Eason",
-              "position": "F",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
@@ -344,7 +338,13 @@
           "count": 5,
           "players": [
             {
-              "name": "Tobi Lawal",
+              "name": "Caleb Martin",
+              "position": "F",
+              "status": "Out",
+              "detail": ""
+            },
+            {
+              "name": "Daniel Gafford",
               "position": "F",
               "status": "Out",
               "detail": ""
@@ -352,19 +352,13 @@
             {
               "name": "Cooper Flagg",
               "position": "F",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
-              "name": "Caleb Martin",
+              "name": "Tobi Lawal",
               "position": "F",
-              "status": "Day-To-Day",
-              "detail": ""
-            },
-            {
-              "name": "Daniel Gafford",
-              "position": "F",
-              "status": "Day-To-Day",
+              "status": "Out",
               "detail": ""
             },
             {
