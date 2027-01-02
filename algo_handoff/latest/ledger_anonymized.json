@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T05:21:15.148Z",
+  "generatedAt": "2027-01-02T05:51:15.163Z",
   "rows": [
     {
       "mid": "5860839",
@@ -903,6 +903,27 @@
       "slippageFromProposal": 0.05,
       "placedAt": "2026-12-31T14:32:53.547Z",
       "settledAt": "2027-01-01T02:21:35.973Z"
+    },
+    {
+      "mid": "5952105",
+      "event": "布莱顿 v 曼联",
+      "league": "英超",
+      "sport": "football",
+      "market": "4",
+      "play": "4",
+      "side": "-0.5/1",
+      "line": -0.75,
+      "odds": 2.07,
+      "amount": 5,
+      "stake": 5,
+      "status": "open",
+      "result": null,
+      "pnl": null,
+      "trial": true,
+      "trialMode": "small_trial_manual_confirm",
+      "proposalOdds": 2.06,
+      "slippageFromProposal": -0.01,
+      "placedAt": "2027-01-02T05:23:42.917Z"
     }
   ]
 }
