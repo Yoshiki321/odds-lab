@@ -1,25 +1,25 @@
 {
-  "at": "2027-01-02T15:09:04.652Z",
-  "atBJ": "2027-01-02 23:09:04",
-  "events48h": 86,
-  "dueStages": 6,
+  "at": "2027-01-02T15:39:04.664Z",
+  "atBJ": "2027-01-02 23:39:04",
+  "events48h": 83,
+  "dueStages": 5,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2633,
-      "stages": 6,
+      "ms": 2641,
+      "stages": 5,
       "err": null
     }
   ],
   "nextEvent": {
     "sport": "football",
     "source": "data/today",
-    "mid": "2043852",
-    "league": "西甲",
-    "home": "莱万特",
-    "away": "巴伦西亚",
-    "kickoffMs": 1798902900000,
-    "key": "football|莱万特|巴伦西亚|29981715"
+    "mid": "2043853",
+    "league": "法甲",
+    "home": "布雷斯特",
+    "away": "马赛",
+    "kickoffMs": 1798905600000,
+    "key": "football|布雷斯特|马赛|29981760"
   }
 }

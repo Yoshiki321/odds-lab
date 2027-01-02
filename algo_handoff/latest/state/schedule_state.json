@@ -1,6 +1,5 @@
 {
   "done": {
-    "nba|赫罗纳|安道尔bc|29977590|T-3h": 1798644601055,
     "nba|毕尔巴鄂|列伊达|29977500|T-1h": 1798646400938,
     "nba|卢戈|拉科|29977500|T-1h": 1798646400938,
     "nba|阿斯维尔|奥林匹亚|29977620|T-3h": 1798646400938,
@@ -593,11 +592,18 @@
     "football|brest|marseille|29981760|T-1h": 1798902541994,
     "football|levante|valencia|29981715|T-10m": 1798902541994,
     "football|girona|sabadell|29981715|T-10m": 1798902541994,
-    "nba|黄蜂|骑士|29981880|T-3h": 1798902541994
+    "nba|黄蜂|骑士|29981880|T-3h": 1798902541994,
+    "football|realmadrid|getafe|29983155|T-24h": 1798903441927,
+    "football|cadiz|albacete|29983155|T-24h": 1798903441927,
+    "football|布雷斯特|马赛|29981760|T-30m": 1798904341998,
+    "football|摩雷伦斯|维塞乌|29983170|T-24h": 1798904341998,
+    "football|brest|marseille|29981760|T-30m": 1798904341998,
+    "football|moreirense|academicoviseu|29983170|T-24h": 1798904341998,
+    "nba|马拉加|毕尔巴鄂|29981910|T-3h": 1798904341998
   },
   "lastSharpAttempt": 1798898041896,
   "lastInjury": 1798901641925,
-  "lastModelShadow": 1798899841908,
-  "updatedAt": 1798902541994,
+  "lastModelShadow": 1798903441927,
+  "updatedAt": 1798904341998,
   "lastResidualFeatures": 1798898041896
 }
