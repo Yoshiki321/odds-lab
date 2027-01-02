@@ -457,11 +457,21 @@
     "nba|阿德莱德|墨凤凰|29981310|T-10m": 1798878241747,
     "football|悉尼fc|布里斯班|29981320|T-10m": 1798879141875,
     "football|卡利亚里|热那亚|29981490|T-3h": 1798879141875,
-    "football|cagliari|genoa|29981490|T-3h": 1798879141875
+    "football|cagliari|genoa|29981490|T-3h": 1798879141875,
+    "football|阿森纳|伊普斯|29981700|T-6h": 1798880941894,
+    "football|布伦特|水晶宫|29981700|T-6h": 1798880941894,
+    "football|桑德兰|赫尔城|29981700|T-6h": 1798880941894,
+    "football|利物浦|考文垂|29981700|T-6h": 1798880941894,
+    "football|诺丁汉|富勒姆|29981700|T-6h": 1798880941894,
+    "football|arsenal|ipswich|29981700|T-6h": 1798880941894,
+    "football|brentford|crystalpalace|29981700|T-6h": 1798880941894,
+    "football|liverpool|coventry|29981700|T-6h": 1798880941894,
+    "football|nott'mforest|fulham|29981700|T-6h": 1798880941894,
+    "football|sunderland|hull|29981700|T-6h": 1798880941894
   },
   "lastSharpAttempt": 1798876441747,
   "lastInjury": 1798877342022,
-  "lastModelShadow": 1798876441747,
-  "updatedAt": 1798879141875,
+  "lastModelShadow": 1798880041770,
+  "updatedAt": 1798880941894,
   "lastResidualFeatures": 1798876441747
 }
