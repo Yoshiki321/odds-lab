@@ -88,11 +88,26 @@ function daemonRunning() {
     process.exit(0);
   }
 
-  // 连续捕获失败后退避，避免每 2 分钟导航页面触发站点风控/日志膨胀
+  // 连续捕获失败后退避，避免每 2 分钟导航页面触发站点风控/日志膨胀；
+  // 但用户已手动登录时页面文案不再显示登录提示，应立即绕过退避重抓，避免误报掉线。
   const bo = readBackoff();
   if (Number(bo.nextAttemptAt || 0) > Date.now()) {
-    log("backoff_wait");
-    process.exit(0);
+    let likelyLoggedIn = false;
+    try {
+      const b = await chromium.connectOverCDP(CDP, { timeout: 5000 });
+      const pages = b.contexts()[0].pages();
+      const pg = pages.find((p) => p.url().includes("w7spda")) || pages[0];
+      if (pg) {
+        const txt = await pg.evaluate(() => (document.body && document.body.innerText || "").slice(0, 3000));
+        if (!/请先登录账号|忘记？\s*登录\s*注册/.test(txt)) likelyLoggedIn = true;
+      }
+      b.close().catch(() => {});
+    } catch {}
+    if (!likelyLoggedIn) {
+      log("backoff_wait");
+      process.exit(0);
+    }
+    log("backoff_bypass_page_logged_in");
   }
 
   // 凭据过期：只有这时才借用用户已打开的浏览器页面刷新 code
