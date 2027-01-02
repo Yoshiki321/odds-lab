@@ -1,14 +1,20 @@
 {
-  "at": "2027-01-02T07:39:04.882Z",
-  "atBJ": "2027-01-02 15:39:04",
+  "at": "2027-01-02T08:09:07.550Z",
+  "atBJ": "2027-01-02 16:09:07",
   "events48h": 109,
-  "dueStages": 1,
+  "dueStages": 6,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2976,
-      "stages": 1,
+      "ms": 3308,
+      "stages": 6,
+      "err": null
+    },
+    {
+      "action": "fetch_nba_injury",
+      "ok": true,
+      "ms": 2194,
       "err": null
     }
   ],

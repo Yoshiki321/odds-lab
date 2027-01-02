@@ -3,18 +3,72 @@
     "mid": "5952105",
     "target": "ah",
     "kickoffMs": 1798893000000,
-    "asOfMs": 1798865947153,
+    "asOfMs": 1798876579447,
     "date": "2027-01-02",
     "h_id": "E0:Brighton",
     "a_id": "E0:Man United",
     "line": -0.75,
     "odds_ah": [
+      2.01,
+      1.9
+    ],
+    "odds_ah_soft": [
+      2.07,
+      1.83
+    ]
+  },
+  {
+    "mid": "5915490",
+    "target": "ah",
+    "kickoffMs": 1798898400000,
+    "asOfMs": 1798876579447,
+    "date": "2027-01-02",
+    "h_id": "I1:Fiorentina",
+    "a_id": "I1:Lazio",
+    "line": 0.5,
+    "odds_ah": [
+      1.89,
+      2.01
+    ],
+    "odds_ah_soft": [
+      1.9,
+      2
+    ]
+  },
+  {
+    "mid": "5952109",
+    "target": "ah",
+    "kickoffMs": 1798902000000,
+    "asOfMs": 1798876579447,
+    "date": "2027-01-02",
+    "h_id": "E0:Brentford",
+    "a_id": "E0:Crystal Palace",
+    "line": -1,
+    "odds_ah": [
       2,
       1.91
     ],
     "odds_ah_soft": [
-      2.06,
-      1.84
+      1.98,
+      1.92
+    ]
+  },
+  {
+    "mid": "5952113",
+    "target": "ah",
+    "kickoffMs": 1798902000000,
+    "asOfMs": 1798876579447,
+    "date": "2027-01-02",
+    "h_id": "E0:Nott'm Forest",
+    "a_id": "E0:Fulham",
+    "line": -0.5,
+    "odds_ah": [
+      1.91,
+      2
+    ],
+    "odds_ah_soft": [
+      1.87,
+      2.03
     ]
   }
 ]
