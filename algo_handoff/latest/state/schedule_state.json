@@ -448,11 +448,14 @@
     "football|墨胜利|珀斯|29982600|T-24h": 1798870141664,
     "nba|伊拉瓦拉|凯恩斯|29981190|T-30m": 1798870141664,
     "nba|伊拉瓦拉|凯恩斯|29981190|T-10m": 1798871041666,
-    "football|brighton|manunited|29981550|T-6h": 1798871941676
+    "football|brighton|manunited|29981550|T-6h": 1798871941676,
+    "football|巴列卡诺|马竞|29981580|T-6h": 1798873741716,
+    "football|vallecano|athmadrid|29981580|T-6h": 1798873741716,
+    "football|eibar|sociedadb|29981580|T-6h": 1798873741716
   },
   "lastSharpAttempt": 1798865641627,
-  "lastInjury": 1798870141664,
-  "lastModelShadow": 1798869241668,
-  "updatedAt": 1798871941676,
+  "lastInjury": 1798873741716,
+  "lastModelShadow": 1798872841699,
+  "updatedAt": 1798873741716,
   "lastResidualFeatures": 1798865641627
 }
