@@ -1,48 +1,21 @@
 {
-  "at": "2027-01-02T04:59:02.541Z",
-  "atBJ": "2027-01-02 12:59:02",
-  "mode": "sharp",
+  "at": "2027-01-02T05:54:04.378Z",
+  "atBJ": "2027-01-02 13:54:04",
+  "mode": "model",
   "sport": "football",
   "signals": 0,
   "skipped": null,
-  "quota": {
-    "probe": {
-      "ok": true,
-      "status": 200,
-      "remaining": 496,
-      "used": 4,
-      "lastCost": 0,
-      "reason": null
-    },
-    "remaining": 496,
-    "source": "实时(0 扣点探测)",
-    "plan": {
-      "known": true,
-      "remaining": 496,
-      "reserve": 100,
-      "usable": 396,
-      "avgDailyUsed": 1.57,
-      "avgCostPerRun": 1.1,
-      "projectedDays": 315.9,
-      "horizonDays": 30,
-      "dailyCreditBudget": 13.2,
-      "maxPaidRunsPerDay": 4,
-      "stopPaidRequests": false
-    },
-    "paidRunsToday": 0,
-    "usedToday": 0,
-    "avgCost": 1.1
-  },
+  "quota": null,
   "funding": {
     "riskLoaded": true,
     "singleMin": 5,
-    "cap": 13,
-    "balance": 132.75,
+    "cap": 12,
+    "balance": 127.75,
     "sized": 0,
     "rejected": 0,
     "reasons": {},
     "errors": []
   },
-  "scannerOk": true,
-  "scannerMs": 6169
+  "scannerOk": false,
+  "scannerMs": 300033
 }

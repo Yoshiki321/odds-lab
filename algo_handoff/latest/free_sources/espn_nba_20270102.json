@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-02T01:54:07.381413+00:00",
+  "fetchedAtUtc": "2027-01-02T06:09:06.802871+00:00",
   "count": 6,
   "events": [
     {
@@ -22,18 +22,12 @@
             {
               "name": "Will Riley",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Draymond Green",
               "position": "PF",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Tristan Vukcevic",
-              "position": "F",
               "status": "Out",
               "detail": ""
             },
@@ -48,6 +42,12 @@
               "position": "F",
               "status": "Out",
               "detail": ""
+            },
+            {
+              "name": "Moses Moody",
+              "position": "G",
+              "status": "Out",
+              "detail": ""
             }
           ]
         },
@@ -58,18 +58,18 @@
             {
               "name": "Julian Champagnie",
               "position": "F",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Keldon Johnson",
-              "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Stephon Castle",
               "position": "G",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Keldon Johnson",
+              "position": "F",
               "status": "Out",
               "detail": ""
             },
@@ -93,16 +93,22 @@
       "eventId": "401910236",
       "name": "Orlando Magic at Detroit Pistons",
       "kickoffUtc": "2027-01-02T00:30Z",
-      "status": "STATUS_HALFTIME",
+      "status": "STATUS_FINAL",
       "home": "Detroit Pistons",
       "away": "Orlando Magic",
-      "homeScore": "65",
-      "awayScore": "54",
+      "homeScore": "119",
+      "awayScore": "104",
       "injuries": [
         {
           "team": "Detroit Pistons",
-          "count": 4,
+          "count": 5,
           "players": [
+            {
+              "name": "Paul Reed",
+              "position": "F",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
             {
               "name": "Ugonna Onyenso",
               "position": "C",
@@ -171,11 +177,11 @@
       "eventId": "401910237",
       "name": "LA Clippers at Toronto Raptors",
       "kickoffUtc": "2027-01-02T00:30Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Toronto Raptors",
       "away": "LA Clippers",
-      "homeScore": "60",
-      "awayScore": "47",
+      "homeScore": "130",
+      "awayScore": "95",
       "injuries": [
         {
           "team": "Toronto Raptors",
@@ -184,7 +190,7 @@
             {
               "name": "Jakob Poeltl",
               "position": "C",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -209,12 +215,18 @@
         },
         {
           "team": "LA Clippers",
-          "count": 4,
+          "count": 5,
           "players": [
             {
               "name": "Baba Miller",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Jalen Pickett",
+              "position": "G",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -243,11 +255,11 @@
       "eventId": "401910238",
       "name": "Philadelphia 76ers at Milwaukee Bucks",
       "kickoffUtc": "2027-01-02T01:00Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Milwaukee Bucks",
       "away": "Philadelphia 76ers",
-      "homeScore": "29",
-      "awayScore": "42",
+      "homeScore": "101",
+      "awayScore": "113",
       "injuries": [
         {
           "team": "Milwaukee Bucks",
@@ -284,15 +296,15 @@
           "count": 3,
           "players": [
             {
-              "name": "Kentavious Caldwell-Pope",
+              "name": "VJ Edgecombe",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "VJ Edgecombe",
+              "name": "Kentavious Caldwell-Pope",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -309,11 +321,11 @@
       "eventId": "401910239",
       "name": "Dallas Mavericks at Houston Rockets",
       "kickoffUtc": "2027-01-02T01:30Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_FINAL",
       "home": "Houston Rockets",
       "away": "Dallas Mavericks",
-      "homeScore": "6",
-      "awayScore": "15",
+      "homeScore": "104",
+      "awayScore": "114",
       "injuries": [
         {
           "team": "Houston Rockets",
@@ -322,7 +334,7 @@
             {
               "name": "Marcus Smart",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -338,21 +350,21 @@
           "count": 5,
           "players": [
             {
-              "name": "Caleb Martin",
+              "name": "Daniel Gafford",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Daniel Gafford",
+              "name": "Caleb Martin",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Cooper Flagg",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
@@ -375,31 +387,31 @@
       "eventId": "401910240",
       "name": "Boston Celtics at Utah Jazz",
       "kickoffUtc": "2027-01-02T02:30Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_FINAL",
       "home": "Utah Jazz",
       "away": "Boston Celtics",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "107",
+      "awayScore": "121",
       "injuries": [
         {
           "team": "Utah Jazz",
           "count": 5,
           "players": [
             {
-              "name": "Josh Green",
-              "position": "G",
-              "status": "Out",
+              "name": "Jaxson Hayes",
+              "position": "C",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Ace Bailey",
               "position": "G",
-              "status": "Out",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
-              "name": "Jaxson Hayes",
-              "position": "C",
+              "name": "Josh Green",
+              "position": "G",
               "status": "Out",
               "detail": ""
             },
@@ -419,24 +431,30 @@
         },
         {
           "team": "Boston Celtics",
-          "count": 3,
+          "count": 4,
           "players": [
             {
-              "name": "Devin Carter",
-              "position": "G",
-              "status": "Out",
-              "detail": ""
-            },
-            {
-              "name": "Mitchell Robinson",
-              "position": "C",
-              "status": "Out",
+              "name": "Paul George",
+              "position": "F",
+              "status": "Day-To-Day",
               "detail": ""
             },
             {
               "name": "Jayson Tatum",
               "position": "F",
-              "status": "Out",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Mitchell Robinson",
+              "position": "C",
+              "status": "Day-To-Day",
+              "detail": ""
+            },
+            {
+              "name": "Devin Carter",
+              "position": "G",
+              "status": "Day-To-Day",
               "detail": ""
             }
           ]
