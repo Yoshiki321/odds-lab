@@ -1,13 +1,13 @@
 {
-  "at": "2027-01-02T01:09:04.642Z",
-  "atBJ": "2027-01-02 09:09:04",
-  "events48h": 83,
+  "at": "2027-01-02T01:39:04.416Z",
+  "atBJ": "2027-01-02 09:39:04",
+  "events48h": 82,
   "dueStages": 1,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 3039,
+      "ms": 2899,
       "stages": 1,
       "err": null
     }
@@ -15,11 +15,11 @@
   "nextEvent": {
     "sport": "nba",
     "source": "data/odds/_latest",
-    "mid": "2043840",
+    "mid": "2043841",
     "league": "美职篮",
-    "home": "火箭",
-    "away": "独行侠",
-    "kickoffMs": 1798853400000,
-    "key": "nba|火箭|独行侠|29980890"
+    "home": "爵士",
+    "away": "凯尔特人",
+    "kickoffMs": 1798857000000,
+    "key": "nba|爵士|凯尔特人|29980950"
   }
 }
