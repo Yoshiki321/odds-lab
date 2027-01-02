@@ -2,7 +2,7 @@
   "source": "espn-public-api",
   "sport": "nba",
   "league": "nba",
-  "fetchedAtUtc": "2027-01-02T00:54:05.745420+00:00",
+  "fetchedAtUtc": "2027-01-02T01:54:07.381413+00:00",
   "count": 6,
   "events": [
     {
@@ -93,11 +93,11 @@
       "eventId": "401910236",
       "name": "Orlando Magic at Detroit Pistons",
       "kickoffUtc": "2027-01-02T00:30Z",
-      "status": "STATUS_IN_PROGRESS",
+      "status": "STATUS_HALFTIME",
       "home": "Detroit Pistons",
       "away": "Orlando Magic",
-      "homeScore": "18",
-      "awayScore": "16",
+      "homeScore": "65",
+      "awayScore": "54",
       "injuries": [
         {
           "team": "Detroit Pistons",
@@ -174,8 +174,8 @@
       "status": "STATUS_IN_PROGRESS",
       "home": "Toronto Raptors",
       "away": "LA Clippers",
-      "homeScore": "13",
-      "awayScore": "11",
+      "homeScore": "60",
+      "awayScore": "47",
       "injuries": [
         {
           "team": "Toronto Raptors",
@@ -243,11 +243,11 @@
       "eventId": "401910238",
       "name": "Philadelphia 76ers at Milwaukee Bucks",
       "kickoffUtc": "2027-01-02T01:00Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Milwaukee Bucks",
       "away": "Philadelphia 76ers",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "29",
+      "awayScore": "42",
       "injuries": [
         {
           "team": "Milwaukee Bucks",
@@ -309,11 +309,11 @@
       "eventId": "401910239",
       "name": "Dallas Mavericks at Houston Rockets",
       "kickoffUtc": "2027-01-02T01:30Z",
-      "status": "STATUS_SCHEDULED",
+      "status": "STATUS_IN_PROGRESS",
       "home": "Houston Rockets",
       "away": "Dallas Mavericks",
-      "homeScore": "0",
-      "awayScore": "0",
+      "homeScore": "6",
+      "awayScore": "15",
       "injuries": [
         {
           "team": "Houston Rockets",

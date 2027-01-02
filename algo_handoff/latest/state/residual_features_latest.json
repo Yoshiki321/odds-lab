@@ -1,14 +1,14 @@
 {
-  "at": "2027-01-01T13:26:55.530Z",
-  "atBJ": "2027-01-01 21:26:55",
+  "at": "2027-01-02T01:54:08.315Z",
+  "atBJ": "2027-01-02 09:54:08",
   "task": "residual-features",
-  "now": 1798810015209,
+  "now": 1798854848007,
   "nowNote": "real-now",
   "dryRun": false,
   "eventsOut": null,
   "out": "C:\\zs\\odds-lab\\data\\experiment_survival_100\\runtime\\residual_features.json",
   "counts": {
-    "summaries": 1,
+    "summaries": 0,
     "sharpEntries": 6,
     "edgeGroups": 0,
     "paired": 0,
