@@ -1,31 +1,25 @@
 {
-  "at": "2027-01-02T06:09:06.826Z",
-  "atBJ": "2027-01-02 14:09:06",
-  "events48h": 110,
-  "dueStages": 2,
+  "at": "2027-01-02T06:39:04.633Z",
+  "atBJ": "2027-01-02 14:39:04",
+  "events48h": 109,
+  "dueStages": 1,
   "actions": [
     {
       "action": "scrape_odds",
       "ok": true,
-      "ms": 2944,
-      "stages": 2,
-      "err": null
-    },
-    {
-      "action": "fetch_nba_injury",
-      "ok": true,
-      "ms": 2189,
+      "ms": 2938,
+      "stages": 1,
       "err": null
     }
   ],
   "nextEvent": {
     "sport": "nba",
     "source": "data/odds/_latest",
-    "mid": "2043887",
+    "mid": "2043888",
     "league": "澳篮联",
-    "home": "伊拉瓦拉",
-    "away": "凯恩斯",
-    "kickoffMs": 1798871400000,
-    "key": "nba|伊拉瓦拉|凯恩斯|29981190"
+    "home": "阿德莱德",
+    "away": "墨凤凰",
+    "kickoffMs": 1798878600000,
+    "key": "nba|阿德莱德|墨凤凰|29981310"
   }
 }
